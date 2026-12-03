@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>StickySync v7 — Nhiều Lần Nhắc</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Pastel card tones (bright, toned-down, neutral ultra-thin borders) */
+    .tone-yellow   { background-color: #fef9c3; border-color: rgba(15, 23, 42, 0.08); }
+    .tone-mint     { background-color: #dcfce7; border-color: rgba(15, 23, 42, 0.08); }
+    .tone-sky      { background-color: #e0f2fe; border-color: rgba(15, 23, 42, 0.08); }
+    .tone-lavender { background-color: #ede9fe; border-color: rgba(15, 23, 42, 0.08); }
+    .tone-sand     { background-color: #f1f5f9; border-color: rgba(15, 23, 42, 0.08); }
+
+    /* Strict 4-line clamping for balanced 2-column grid */
+    .clamp-4 {
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Push notification banner slide animation */
+    .push-banner {
+      transform: translateY(-150%);
+      opacity: 0;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+      pointer-events: none;
+    }
+    .push-banner.show {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* OCR laser scan animation */
+    @keyframes scanSweep {
+      0%   { top: 0%; opacity: 0.9; }
+      50%  { top: 92%; opacity: 1; }
+      100% { top: 0%; opacity: 0.9; }
+    }
+    .scan-laser {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2.5px;
+      background: linear-gradient(90deg, transparent, #2563eb, #38bdf8, #2563eb, transparent);
+      box-shadow: 0 0 10px 2px rgba(37, 99, 235, 0.55);
+      animation: scanSweep 0.85s ease-in-out infinite;
+    }
+
+    /* Voice equalizer bars animation */
+    @keyframes eqBounce {
+      0%, 100% { transform: scaleY(0.28); }
+      50%      { transform: scaleY(1); }
+    }
+    .eq-bar {
+      width: 3.5px;
+      height: 24px;
+      border-radius: 999px;
+      background-color: #2563eb;
+      transform-origin: center;
+      transform: scaleY(0.28);
+    }
+    .eq-active .eq-bar {
+      animation: eqBounce 0.75s ease-in-out infinite;
+    }
+    .eq-active .eq-bar:nth-child(2) { animation-delay: 0.12s; }
+    .eq-active .eq-bar:nth-child(3) { animation-delay: 0.24s; }
+    .eq-active .eq-bar:nth-child(4) { animation-delay: 0.08s; }
+    .eq-active .eq-bar:nth-child(5) { animation-delay: 0.28s; }
+    .eq-active .eq-bar:nth-child(6) { animation-delay: 0.16s; }
+    .eq-active .eq-bar:nth-child(7) { animation-delay: 0.04s; }
+
+    /* Modal pop animation */
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.95) translateY(10px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-pop {
+      animation: modalPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Smooth card hover lift */
+    .sticky-card {
+      transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.2s ease;
+    }
+    .sticky-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    }
+  </style>
+</head>
+<body class="bg-[#eaedf2] text-slate-800 min-h-screen flex flex-col items-center justify-start py-4 px-3">
+
+  <!-- Top Utility Bar Outside Mobile Frame -->
+  <div class="w-full max-w-[440px] flex items-center justify-between mb-3 px-1 gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="text-[14px] font-bold text-slate-800 tracking-tight truncate">StickySync v7</span>
+      <span class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-white text-blue-600 border border-blue-200/80 shadow-sm shrink-0">Nhiều lần nhắc</span>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button onclick="triggerPushDemo()" class="inline-flex items-center gap-1 text-[11.5px] font-semibold px-2.5 py-1.5 rounded-full bg-white text-blue-600 border border-blue-200 shadow-sm hover:bg-blue-50 active:scale-95 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        Thử thông báo
+      </button>
+      <button onclick="resetDemoData()" class="text-[11.5px] font-semibold px-2.5 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200 shadow-sm hover:border-slate-300 active:scale-95 transition">
+        Reset mẫu
+      </button>
+    </div>
+  </div>
+
+  <!-- Centered Mobile Phone Frame (max-width 440px) -->
+  <div class="w-full max-w-[440px] h-[780px] max-h-[calc(100vh-76px)] min-h-[620px] bg-[#f6f7f9] rounded-[26px] border border-slate-900/10 shadow-[0_20px_48px_rgba(15,23,42,0.12)] overflow-hidden flex flex-col relative">
+
+    <!-- Push Notification Banner -->
+    <div id="push-banner" class="push-banner absolute top-3 left-3 right-3 z-50 bg-slate-900/95 backdrop-blur-md text-white rounded-2xl p-3.5 shadow-2xl" role="alert">
+      <div class="flex items-center justify-between text-[10.5px] text-slate-400 font-semibold tracking-wide mb-1">
+        <span class="flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span>
+          STICKYSYNC · NHẮC VIỆC
+        </span>
+        <span>Vừa xong</span>
+      </div>
+      <p id="push-title" class="text-[13.5px] font-bold text-white leading-snug">Nhắc việc từ tờ giấy nhớ</p>
+      <p id="push-body" class="text-[12px] text-slate-300 mt-0.5 line-clamp-2">Báo cáo tuần 6 — Phân tích yêu cầu</p>
+      <div class="flex items-center gap-2 mt-2.5">
+        <button onclick="openPushedNoteDetail()" class="text-[11.5px] font-semibold px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white transition">Mở tờ note</button>
+        <button onclick="snoozePush()" class="text-[11.5px] font-medium px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 transition">Nhắc sau 15p</button>
+        <button onclick="dismissPush()" class="text-[11.5px] font-medium px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-white ml-auto transition">Đóng</button>
+      </div>
+    </div>
+
+    <!-- Header: Search + Bell + Filter Chips -->
+    <header class="bg-white px-3.5 pt-3.5 pb-2.5 border-b border-slate-100 shrink-0">
+      <div class="flex items-center gap-2 bg-slate-100/90 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-400 border border-transparent rounded-full px-3.5 py-2 transition">
+        <svg class="w-4 h-4 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="search-input" type="text" placeholder="Tìm ghi chú, lịch nhắc, ảnh, mật khẩu..." oninput="renderBoard()" class="w-full bg-transparent text-[13px] text-slate-800 placeholder-slate-400 outline-none" />
+        <button id="clear-search-btn" onclick="clearSearch()" class="hidden text-slate-400 hover:text-slate-600 text-sm px-1">&times;</button>
+        <button onclick="openNotifCenter()" class="relative p-1.5 rounded-full hover:bg-slate-200/70 text-slate-600 transition shrink-0" title="Trung tâm thông báo">
+          <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="bell-dot" class="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 ring-2 ring-slate-100"></span>
+        </button>
+      </div>
+
+      <!-- Horizontal Filter Chips -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2.5">
+        <button class="filter-chip active text-[11.5px] font-semibold px-3 py-1 rounded-full border transition whitespace-nowrap bg-slate-900 text-white border-slate-900" onclick="setFilter('all', this)">Tất cả</button>
+        <button class="filter-chip text-[11.5px] font-semibold px-3 py-1 rounded-full border transition whitespace-nowrap bg-white text-slate-600 border-slate-200 hover:border-slate-300" onclick="setFilter('remind', this)">Có nhắc hẹn</button>
+        <button class="filter-chip text-[11.5px] font-semibold px-3 py-1 rounded-full border transition whitespace-nowrap bg-white text-slate-600 border-slate-200 hover:border-slate-300" onclick="setFilter('Obsidian', this)">Obsidian PC</button>
+        <button class="filter-chip text-[11.5px] font-semibold px-3 py-1 rounded-full border transition whitespace-nowrap bg-white text-slate-600 border-slate-200 hover:border-slate-300" onclick="setFilter('Điện thoại', this)">Điện thoại</button>
+        <button class="filter-chip text-[11.5px] font-semibold px-3 py-1 rounded-full border transition whitespace-nowrap bg-white text-slate-600 border-slate-200 hover:border-slate-300" onclick="setFilter('voice', this)">Giọng nói</button>
+        <button class="filter-chip text-[11.5px] font-semibold px-3 py-1 rounded-full border transition whitespace-nowrap bg-white text-slate-600 border-slate-200 hover:border-slate-300" onclick="setFilter('media', this)">Có ảnh / File</button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Board -->
+    <main class="flex-1 overflow-y-auto px-3.5 pt-3 pb-20 flex flex-col gap-3.5">
+
+      <!-- Compact 1-Line Quick Composer Bar -->
+      <div class="flex items-center bg-white border border-slate-200/80 rounded-2xl pl-3.5 pr-1.5 py-1.5 shadow-sm">
+        <button onclick="openComposer()" class="flex-1 text-left text-[13px] text-slate-400 hover:text-slate-600 py-1 truncate">
+          Ghi nhanh...
+        </button>
+        <div class="flex items-center gap-0.5 shrink-0 ml-1">
+          <button onclick="openVoiceModal('new')" title="Ghi âm chuyển thành chữ" class="p-2 rounded-xl text-blue-600 bg-blue-50/70 hover:bg-blue-100 transition">
+            <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          </button>
+          <button onclick="openComposerWithUpload('image')" title="Tải ảnh lên & Scan" class="p-2 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition">
+            <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          </button>
+          <button onclick="openComposerWithUpload('file')" title="Đính kèm file & Scan" class="p-2 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition">
+            <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2-Column Sticky Notes Grid -->
+      <section id="pinned-section" class="flex flex-col gap-2"></section>
+      <section id="others-section" class="flex flex-col gap-2"></section>
+    </main>
+
+    <!-- Floating "+" Action Button -->
+    <button onclick="openComposer()" aria-label="Tạo giấy nhớ mới" class="absolute bottom-5 right-5 z-30 w-[52px] h-[52px] rounded-full bg-slate-900 hover:bg-blue-600 text-white shadow-lg shadow-slate-900/20 flex items-center justify-center active:scale-95 transition">
+      <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+
+    <!-- Hidden File Inputs -->
+    <input id="real-image-input" type="file" accept="image/*" class="hidden" onchange="handleRealUpload(event, 'image')" />
+    <input id="real-file-input" type="file" accept=".pdf,.txt,.md,.docx" class="hidden" onchange="handleRealUpload(event, 'file')" />
+
+    <!-- ================= VOICE-TO-TEXT MODAL (WITH MULTI-REMINDERS) ================= -->
+    <div id="voice-modal" class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] hidden items-center justify-center p-3" onclick="if(event.target.id==='voice-modal') closeVoiceModal()">
+      <div class="modal-pop w-full max-w-[405px] max-h-[90vh] overflow-y-auto bg-white rounded-3xl p-4 shadow-2xl flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+            </span>
+            <h3 id="voice-modal-title" class="text-[15px] font-bold text-slate-800">Ghi âm thành giấy nhớ</h3>
+          </div>
+          <button onclick="closeVoiceModal()" class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 flex items-center justify-center text-base">&times;</button>
+        </div>
+
+        <!-- Equalizer & Timer -->
+        <div class="bg-slate-50 border border-slate-200/80 rounded-2xl py-3 px-3 flex flex-col items-center gap-1.5">
+          <div id="voice-eq" class="flex items-center justify-center gap-1.5 h-7">
+            <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+            <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+          </div>
+          <div id="voice-timer" class="text-base font-bold text-slate-800 tabular-nums tracking-wider">00:00</div>
+          <p id="voice-status-msg" class="text-[11.5px] text-slate-500 text-center">Bấm nút mic để nói tiếng Việt hoặc chọn câu nói mẫu bên dưới</p>
+
+          <div class="flex items-center gap-2 mt-1">
+            <button id="voice-toggle-btn" onclick="toggleRealRecording()" class="inline-flex items-center gap-1.5 text-[12px] font-semibold px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-sm active:scale-95 transition">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+              <span>Bắt đầu nói</span>
+            </button>
+            <button onclick="clearVoiceTranscript()" class="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition">
+              Xóa chữ
+            </button>
+          </div>
+        </div>
+
+        <!-- 3 Simulated Voice Samples -->
+        <div>
+          <div class="text-[11px] font-semibold text-slate-500 mb-1.5">Nói thử mẫu nhanh:</div>
+          <div class="flex flex-col gap-1.5">
+            <button onclick="simulateVoiceStream(0)" class="text-left text-[11.5px] px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-blue-50 hover:text-blue-700 text-slate-600 border border-slate-200/70 transition">
+              🎙 "Nhắc nộp báo cáo nhóm trước 17 giờ ngày mai"
+            </button>
+            <button onclick="simulateVoiceStream(1)" class="text-left text-[11.5px] px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-blue-50 hover:text-blue-700 text-slate-600 border border-slate-200/70 transition">
+              🎙 "Chiều thứ sáu 14 giờ họp nhóm phòng H201"
+            </button>
+            <button onclick="simulateVoiceStream(2)" class="text-left text-[11.5px] px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-blue-50 hover:text-blue-700 text-slate-600 border border-slate-200/70 transition">
+              🎙 "Nhắn mẹ tối nay 7 giờ về ăn cơm"
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Editable Transcript -->
+        <div>
+          <label for="voice-transcript" class="text-[11.5px] font-semibold text-slate-600 block mb-1">Nội dung chuyển thành chữ:</label>
+          <textarea id="voice-transcript" rows="2" oninput="detectVoiceDeadline()" placeholder="Lời nói sẽ hiện tại đây..." class="w-full rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-400 p-2.5 text-[13px] text-slate-800 outline-none resize-none transition"></textarea>
+        </div>
+
+        <!-- Multi-Reminders Manager inside Voice Modal -->
+        <div id="voice-multi-rem-box" class="bg-slate-50 border border-slate-200/80 rounded-2xl p-2.5 space-y-2"></div>
+
+        <!-- Color Swatches (only for new note) -->
+        <div id="voice-color-row" class="flex items-center justify-between pt-1">
+          <span class="text-[11.5px] font-medium text-slate-500">Màu giấy nhớ:</span>
+          <div class="flex items-center gap-2">
+            <button onclick="selectVoiceTone('mint', this)" class="voice-swatch w-6 h-6 rounded-full bg-[#dcfce7] border-2 border-slate-800 transition"></button>
+            <button onclick="selectVoiceTone('yellow', this)" class="voice-swatch w-6 h-6 rounded-full bg-[#fef9c3] border-2 border-slate-200 transition"></button>
+            <button onclick="selectVoiceTone('sky', this)" class="voice-swatch w-6 h-6 rounded-full bg-[#e0f2fe] border-2 border-slate-200 transition"></button>
+            <button onclick="selectVoiceTone('lavender', this)" class="voice-swatch w-6 h-6 rounded-full bg-[#ede9fe] border-2 border-slate-200 transition"></button>
+            <button onclick="selectVoiceTone('sand', this)" class="voice-swatch w-6 h-6 rounded-full bg-[#f1f5f9] border-2 border-slate-200 transition"></button>
+          </div>
+        </div>
+
+        <button id="voice-save-btn" onclick="saveVoiceResult()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-blue-600 text-white text-[13.5px] font-semibold shadow-sm active:scale-[0.99] transition">
+          Lưu thành giấy nhớ
+        </button>
+      </div>
+    </div>
+
+    <!-- ================= CREATE NOTE MODAL (WITH MULTI-REMINDERS) ================= -->
+    <div id="composer-modal" class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] hidden items-center justify-center p-3" onclick="if(event.target.id==='composer-modal') closeComposer()">
+      <div class="modal-pop w-full max-w-[405px] max-h-[90vh] overflow-y-auto bg-white rounded-3xl p-4 shadow-2xl">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-[15px] font-bold text-slate-800">Tạo giấy nhớ mới</h3>
+          <div class="flex items-center gap-1.5">
+            <button onclick="openVoiceModal('composer')" class="inline-flex items-center gap-1 text-[11.5px] font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100 transition">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+              Nói
+            </button>
+            <button onclick="closeComposer()" class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 flex items-center justify-center text-base">&times;</button>
+          </div>
+        </div>
+
+        <textarea id="composer-text" rows="3" placeholder="Gõ nhanh (viết tắt / sai dấu đều được) hoặc đính kèm ảnh/file..." class="w-full rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-400 focus:ring-2 focus:ring-blue-500/15 p-3 text-[13px] text-slate-800 outline-none resize-none transition"></textarea>
+
+        <!-- Quick Shorthand Chips -->
+        <div class="flex flex-wrap gap-1.5 mt-2">
+          <button onclick="fillComposerText('nop bc nhom cho gv trc 17h t6')" class="text-[11px] px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-600 transition">+ nop bc nhom cho gv trc 17h t6</button>
+          <button onclick="fillComposerText('đong qui lop 100k, hoc bu p h201 8h t4')" class="text-[11px] px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-600 transition">+ đong qui lop 100k, hoc bu p h201</button>
+        </div>
+
+        <!-- Upload Controls + 3 Samples -->
+        <div class="mt-3 pt-3 border-t border-slate-100">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11.5px] font-semibold text-slate-600">Đính kèm ảnh / file</span>
+            <div class="flex items-center gap-1.5">
+              <button onclick="document.getElementById('real-image-input').click()" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                Tải ảnh
+              </button>
+              <button onclick="document.getElementById('real-file-input').click()" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                Tải file
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="attachSample('slide')" class="text-[11px] px-2.5 py-1 rounded-full border border-slate-200 bg-white hover:border-blue-300 hover:text-blue-600 text-slate-600 transition">Ảnh slide bài giảng</button>
+            <button onclick="attachSample('handwritten')" class="text-[11px] px-2.5 py-1 rounded-full border border-slate-200 bg-white hover:border-blue-300 hover:text-blue-600 text-slate-600 transition">Ảnh giấy note viết tay</button>
+            <button onclick="attachSample('pdf')" class="text-[11px] px-2.5 py-1 rounded-full border border-slate-200 bg-white hover:border-blue-300 hover:text-blue-600 text-slate-600 transition">PDF Đề cương</button>
+          </div>
+        </div>
+
+        <!-- Composer Attachment Preview & Optional Scan -->
+        <div id="composer-attachment-area" class="hidden mt-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-2.5"></div>
+
+        <!-- Multi-Reminders Manager inside Composer Modal -->
+        <div id="composer-multi-rem-box" class="mt-3 pt-3 border-t border-slate-100"></div>
+
+        <!-- Color Picker -->
+        <div class="flex items-center justify-between mt-3.5 pt-3 border-t border-slate-100">
+          <span class="text-[11.5px] font-medium text-slate-500">Màu giấy nhớ:</span>
+          <div class="flex items-center gap-2">
+            <button onclick="selectComposerTone('yellow', this)" class="composer-swatch w-6 h-6 rounded-full bg-[#fef9c3] border-2 border-slate-800 transition" title="Vàng kem"></button>
+            <button onclick="selectComposerTone('mint', this)" class="composer-swatch w-6 h-6 rounded-full bg-[#dcfce7] border-2 border-slate-200 transition" title="Xanh mint"></button>
+            <button onclick="selectComposerTone('sky', this)" class="composer-swatch w-6 h-6 rounded-full bg-[#e0f2fe] border-2 border-slate-200 transition" title="Xanh sky"></button>
+            <button onclick="selectComposerTone('lavender', this)" class="composer-swatch w-6 h-6 rounded-full bg-[#ede9fe] border-2 border-slate-200 transition" title="Tím nhạt"></button>
+            <button onclick="selectComposerTone('sand', this)" class="composer-swatch w-6 h-6 rounded-full bg-[#f1f5f9] border-2 border-slate-200 transition" title="Xám cát"></button>
+          </div>
+        </div>
+
+        <button onclick="saveNewNote()" class="w-full mt-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-blue-600 text-white text-[13.5px] font-semibold shadow-sm active:scale-[0.99] transition">
+          Dán giấy nhớ
+        </button>
+      </div>
+    </div>
+
+    <!-- ================= COLOR-MATCHED FULL DETAIL & EDIT MODAL ================= -->
+    <div id="detail-modal" class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] hidden items-center justify-center p-3" onclick="if(event.target.id==='detail-modal') saveAndCloseDetail()">
+      <div id="detail-card" class="modal-pop w-full max-w-[405px] max-h-[90vh] overflow-y-auto rounded-3xl border shadow-2xl p-4 flex flex-col gap-3 transition-colors duration-200">
+        <!-- Populated dynamically by renderDetailModal() -->
+      </div>
+    </div>
+
+    <!-- ================= NOTIFICATION CENTER MODAL ================= -->
+    <div id="modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] hidden items-center justify-center p-4" onclick="if(event.target.id==='modal-backdrop') closeModal()">
+      <div class="modal-pop w-full max-w-[390px] bg-white rounded-2xl p-4 shadow-2xl">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 id="modal-title" class="text-[15px] font-bold text-slate-800">Trung tâm thông báo</h3>
+          <button onclick="closeModal()" class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-base">&times;</button>
+        </div>
+        <div id="modal-body" class="text-[13px] text-slate-600"></div>
+        <div id="modal-footer" class="flex items-center justify-end gap-2 mt-4"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 translate-y-6 opacity-0 pointer-events-none bg-slate-900 text-white text-[12.5px] font-medium px-4 py-2.5 rounded-full shadow-lg transition-all duration-200 z-[60] max-w-[90vw] truncate"></div>
+
+  <script>
+    /* ============== 1. DATE/TIME & MULTI-REMINDER HELPERS ============== */
+    const TODAY_STR = '2026-12-02';     // Thứ 4
+    const TOMORROW_STR = '2026-12-03';  // Thứ 5
+    const FRIDAY_STR = '2026-12-04';    // Thứ 6
+
+    function formatVietnameseReminder(dateStr, timeStr) {
+      if (!dateStr) return timeStr || '20:00';
+      const t = timeStr || '09:00';
+      if (dateStr === TODAY_STR) return `Hôm nay · ${t}`;
+      if (dateStr === TOMORROW_STR) return `Ngày mai · ${t}`;
+
+      const parts = dateStr.split('-').map(Number);
+      if (parts.length !== 3) return `${dateStr} · ${t}`;
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      const days = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+      const dayLabel = days[d.getDay()];
+      const dd = String(parts[2]).padStart(2, '0');
+      const mm = String(parts[1]).padStart(2, '0');
+      return `${dayLabel}, ${dd}/${mm} · ${t}`;
+    }
+
+    function sortReminders(list) {
+      return [...list].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+    }
+
+    function getActiveReminders(note) {
+      return sortReminders((note.reminders || []).filter(r => r.active));
+    }
+
+    function calcOneHourBefore(list) {
+      const sorted = sortReminders(list || []);
+      const base = sorted.length > 0 ? sorted[0] : { date: TODAY_STR, time: '20:00' };
+      const [y, m, d] = base.date.split('-').map(Number);
+      const [hh, mm] = base.time.split(':').map(Number);
+      const dt = new Date(y, m - 1, d, hh, mm);
+      dt.setHours(dt.getHours() - 1);
+      const resDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      const resTime = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+      return { date: resDate, time: resTime };
+    }
+
+    // Reusable Multi-Reminders Manager UI for Detail, Composer, and Voice Modals
+    function renderMultiReminderManager(ctx, list, customDateId, customTimeId) {
+      const sorted = sortReminders(list);
+      const activeCount = sorted.filter(r => r.active).length;
+
+      const rowsHtml = sorted.length === 0
+        ? `<div class="text-[11.5px] text-slate-400 italic py-1">Chưa có lịch nhắc nào — chọn nhanh bên dưới hoặc thêm ngày giờ tùy chỉnh.</div>`
+        : sorted.map(r => `
+            <div class="flex items-center justify-between gap-2 bg-white/90 border border-slate-200/80 rounded-xl px-2.5 py-1.5 ${r.active ? '' : 'opacity-55'}">
+              <label class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
+                <input type="checkbox" ${r.active ? 'checked' : ''} onchange="toggleReminderItem('${ctx}', '${r.id}')" class="w-3.5 h-3.5 accent-blue-600 rounded shrink-0" />
+                <span class="text-[12px] font-semibold text-slate-800 truncate ${r.active ? '' : 'line-through'}">${formatVietnameseReminder(r.date, r.time)}</span>
+              </label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full ${r.source === 'auto' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80' : 'bg-blue-50 text-blue-700 border border-blue-200/80'}">
+                  ${r.source === 'auto' ? 'Tự bắt' : 'Tự chọn'}
+                </span>
+                <button type="button" onclick="deleteReminderItem('${ctx}', '${r.id}')" title="Xóa lần nhắc" class="w-5 h-5 rounded-full hover:bg-red-50 text-slate-400 hover:text-red-500 flex items-center justify-center text-sm transition">&times;</button>
+              </div>
+            </div>
+          `).join('');
+
+      return `
+        <div class="bg-white/75 rounded-2xl p-2.5 border border-slate-900/8 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span class="text-[12px] font-bold text-slate-800">Lịch nhắc hẹn (${activeCount} đang bật)</span>
+            </div>
+          </div>
+
+          <!-- List of configured reminders -->
+          <div class="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">${rowsHtml}</div>
+
+          <!-- 4 Quick-Add Chips (Append, no overwrite) -->
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            <button type="button" onclick="quickAddReminder('${ctx}', 'today20')" class="text-[10.5px] font-semibold px-2 py-1 rounded-full bg-white border border-slate-200 hover:border-blue-400 hover:text-blue-600 text-slate-600 transition">+ Hôm nay 20:00</button>
+            <button type="button" onclick="quickAddReminder('${ctx}', 'tomorrow9')" class="text-[10.5px] font-semibold px-2 py-1 rounded-full bg-white border border-slate-200 hover:border-blue-400 hover:text-blue-600 text-slate-600 transition">+ Ngày mai 09:00</button>
+            <button type="button" onclick="quickAddReminder('${ctx}', 'before1h')" class="text-[10.5px] font-semibold px-2 py-1 rounded-full bg-white border border-slate-200 hover:border-blue-400 hover:text-blue-600 text-slate-600 transition">+ Trước hạn 1 tiếng</button>
+            <button type="button" onclick="quickAddReminder('${ctx}', 'fri830')" class="text-[10.5px] font-semibold px-2 py-1 rounded-full bg-white border border-slate-200 hover:border-blue-400 hover:text-blue-600 text-slate-600 transition">+ T6 08:30</button>
+          </div>
+
+          <!-- Custom Date & Time Inputs + Add Button -->
+          <div class="grid grid-cols-2 gap-1.5 pt-1">
+            <input id="${customDateId}" type="date" value="${TODAY_STR}" class="text-[11.5px] bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-slate-700 outline-none focus:border-blue-400" />
+            <input id="${customTimeId}" type="time" value="20:00" class="text-[11.5px] bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-slate-700 outline-none focus:border-blue-400" />
+          </div>
+          <button type="button" onclick="addCustomReminder('${ctx}', '${customDateId}', '${customTimeId}')" class="w-full text-[11.5px] font-semibold py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">
+            + Thêm lần nhắc
+          </button>
+        </div>
+      `;
+    }
+
+    function getReminderListByCtx(ctx) {
+      if (ctx === 'detail') {
+        const n = stickyNotes.find(x => x.id === activeDetailNoteId);
+        return n ? n.reminders : null;
+      }
+      if (ctx === 'composer') return composerReminders;
+      if (ctx === 'voice') return voiceReminders;
+      return null;
+    }
+
+    function refreshCtxUI(ctx) {
+      if (ctx === 'detail') { renderDetailModal(); renderBoard(); }
+      else if (ctx === 'composer') renderComposerMultiRem();
+      else if (ctx === 'voice') renderVoiceMultiRem();
+    }
+
+    function appendReminderToCtx(ctx, date, time, source = 'manual', silent = false) {
+      const list = getReminderListByCtx(ctx);
+      if (!list) return false;
+
+      const dup = list.find(r => r.date === date && r.time === time);
+      if (dup) {
+        if (!silent) showToast(`Đã có lần nhắc ${formatVietnameseReminder(date, time)} rồi`);
+        return false;
+      }
+
+      list.push({
+        id: 'rem-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        date,
+        time,
+        source,
+        active: true
+      });
+
+      refreshCtxUI(ctx);
+
+      if (!silent) {
+        const totalActive = list.filter(r => r.active).length;
+        const label = formatVietnameseReminder(date, time);
+        if (ctx === 'detail') {
+          const n = stickyNotes.find(x => x.id === activeDetailNoteId);
+          showPush(`Đã thêm nhắc (${label})`, `${n.text.split('\n')[0]} · Tổng ${totalActive} lần nhắc`, n.id);
+        } else {
+          showPush(`Đã thêm nhắc (${label})`, `Tờ giấy nhớ mới hiện có ${totalActive} lần nhắc`, stickyNotes[0]?.id || 1);
+        }
+      }
+      return true;
+    }
+
+    function quickAddReminder(ctx, preset) {
+      const list = getReminderListByCtx(ctx);
+      if (!list) return;
+      if (preset === 'today20') appendReminderToCtx(ctx, TODAY_STR, '20:00', 'manual');
+      else if (preset === 'tomorrow9') appendReminderToCtx(ctx, TOMORROW_STR, '09:00', 'manual');
+      else if (preset === 'fri830') appendReminderToCtx(ctx, FRIDAY_STR, '08:30', 'manual');
+      else if (preset === 'before1h') {
+        const res = calcOneHourBefore(list);
+        appendReminderToCtx(ctx, res.date, res.time, 'manual');
+      }
+    }
+
+    function addCustomReminder(ctx, dateInputId, timeInputId) {
+      const d = document.getElementById(dateInputId)?.value;
+      const t = document.getElementById(timeInputId)?.value;
+      if (!d || !t) { showToast('Hãy chọn đầy đủ ngày và giờ nhắc'); return; }
+      appendReminderToCtx(ctx, d, t, 'manual');
+    }
+
+    function toggleReminderItem(ctx, remId) {
+      const list = getReminderListByCtx(ctx);
+      if (!list) return;
+      const item = list.find(r => r.id === remId);
+      if (item) {
+        item.active = !item.active;
+        refreshCtxUI(ctx);
+        showToast(item.active ? 'Đã bật lần nhắc' : 'Đã tạm tắt lần nhắc');
+      }
+    }
+
+    function deleteReminderItem(ctx, remId) {
+      const list = getReminderListByCtx(ctx);
+      if (!list) return;
+      const idx = list.findIndex(r => r.id === remId);
+      if (idx !== -1) {
+        list.splice(idx, 1);
+        refreshCtxUI(ctx);
+        showToast('Đã xóa lần nhắc');
+      }
+    }
+
+    /* ============== 2. UNICODE-SAFE VIETNAMESE TYPO & SHORTHAND ENGINE ============== */
+    function applyRule(text, pattern, replacement, log) {
+      const re = new RegExp(`(^|[\\s,.;:!?()\\-/])(${pattern})(?=$|[\\s,.;:!?()\\-/])`, 'gi');
+      return text.replace(re, (m, pre, w) => {
+        if (w.toLowerCase() !== replacement.toLowerCase()) {
+          log.push({ from: w, to: replacement });
+        }
+        return pre + replacement;
+      });
+    }
+
+    const PHRASES = [
+      ['mua đô ăn tối', 'mua đồ ăn tối'], ['mua do an toi', 'mua đồ ăn tối'],
+      ['mua đô lẩu', 'mua đồ ăn lẩu'], ['mua do lau', 'mua đồ ăn lẩu'], ['mua đồ lẩu', 'mua đồ ăn lẩu'],
+      ['đong qui lop', 'đóng quỹ lớp'], ['dong qui lop', 'đóng quỹ lớp'],
+      ['qui lop', 'quỹ lớp'], ['hoc bu', 'học bù'],
+      ['bao cao', 'báo cáo'], ['phan tich', 'phân tích'],
+      ['nhán m', 'nhắn mẹ'], ['nhan m', 'nhắn mẹ'], ['nhắn m', 'nhắn mẹ'],
+      ['nhán H', 'nhắn Hùng'], ['nhan H', 'nhắn Hùng'], ['nhắn H', 'nhắn Hùng'],
+      ['cho gv', 'cho giảng viên'], ['p h201', 'phòng H201'],
+      ['đc ptht', 'đề cương Phân tích hệ thống'], ['dc ptht', 'đề cương Phân tích hệ thống']
+    ];
+
+    const WORDS = [
+      ['nhán', 'nhắn'], ['nhan', 'nhắn'], ['gủi', 'gửi'], ['gui', 'gửi'],
+      ['nôp', 'nộp'], ['nop', 'nộp'], ['đong', 'đóng'], ['qui', 'quỹ'],
+      ['đô', 'đồ'], ['nhom', 'nhóm'], ['lop', 'lớp'], ['toi', 'tối'],
+      ['btvn', 'bài tập về nhà'], ['bc', 'báo cáo'], ['sl', 'slide'],
+      ['gv', 'giảng viên'], ['ck', 'chuyển khoản'], ['lap', 'laptop'],
+      ['trc', 'trước'], ['ngmai', 'ngày mai'], ['hnay', 'hôm nay'],
+      ['t2', 'Thứ 2'], ['t3', 'Thứ 3'], ['t4', 'Thứ 4'], ['t5', 'Thứ 5'],
+      ['t6', 'Thứ 6'], ['t7', 'Thứ 7'], ['cn', 'Chủ nhật'], ['k', 'không'], ['ko', 'không']
+    ];
+
+    function fixVietnameseNote(raw) {
+      let text = raw.trim();
+      const changes = [];
+      for (const [p, r] of PHRASES) text = applyRule(text, p, r, changes);
+      for (const [p, r] of WORDS) text = applyRule(text, p, r, changes);
+
+      text = text.replace(/(^|\s)(\d{1,2})h(\d{2})?(\s*tối|\s*chiều)?(?=$|\s|[,.])/gi, (m, pre, hh, mm, per) => {
+        let h = parseInt(hh, 10);
+        if (per && /tối|chiều/i.test(per) && h < 12) h += 12;
+        const out = `${String(h).padStart(2, '0')}:${mm || '00'}${per || ''}`;
+        const orig = `${hh}h${mm || ''}${per || ''}`.trim();
+        if (orig !== out.trim()) changes.push({ from: orig, to: out.trim() });
+        return pre + out;
+      });
+
+      text = text.replace(/(^|\s)(\d+)k(?=$|\s|[,.])/gi, (m, pre, num) => {
+        changes.push({ from: `${num}k`, to: `${num}.000đ` });
+        return `${pre}${num}.000đ`;
+      });
+
+      text = text.replace(/\s+/g, ' ').trim();
+      if (text) text = text.charAt(0).toUpperCase() + text.slice(1);
+
+      const unique = [];
+      const seen = new Set();
+      for (const c of changes) {
+        const k = c.from.toLowerCase() + '->' + c.to.toLowerCase();
+        if (!seen.has(k)) { seen.add(k); unique.push(c); }
+      }
+      return { text, changes: unique };
+    }
+
+    function stripAccents(str) {
+      return (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
+    }
+
+    /* ============== 3. INLINE VISUAL MOCKUPS FOR ATTACHMENTS ============== */
+    function renderMockPreview(kind, large = false) {
+      const hClass = large ? 'h-36 p-3.5' : 'h-16 p-2';
+      if (kind === 'slide') {
+        return `
+          <div class="w-full ${hClass} rounded-xl bg-gradient-to-br from-sky-50 to-slate-100 border border-sky-200/70 flex flex-col justify-between overflow-hidden">
+            <div class="flex items-center justify-between gap-1">
+              <span class="${large ? 'text-[10px]' : 'text-[8px]'} font-bold uppercase tracking-wider text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded">SLIDE · CHƯƠNG 4</span>
+              <span class="${large ? 'text-[10px]' : 'text-[8px]'} text-slate-400">IMG_4021.JPG</span>
+            </div>
+            <div class="space-y-1">
+              <div class="${large ? 'text-[13px]' : 'text-[9.5px]'} font-bold text-slate-700 truncate">Phân tích yêu cầu &amp; BPMN</div>
+              ${large ? '<div class="text-[11px] text-slate-500">• Mô hình hóa quy trình nghiệp vụ<br/>• Deadline bài thực hành: Thứ 6 (04/12)</div>' : '<div class="h-1.5 w-4/5 bg-slate-300/70 rounded-full"></div>'}
+            </div>
+          </div>`;
+      }
+      if (kind === 'handwritten') {
+        return `
+          <div class="w-full ${hClass} rounded-xl bg-amber-50 border border-amber-200/70 flex flex-col justify-between overflow-hidden">
+            <div class="flex items-center justify-between">
+              <span class="${large ? 'text-[10px]' : 'text-[8px]'} font-bold text-amber-700">GIẤY NOTE VIẾT TAY</span>
+              <span class="${large ? 'text-[10px]' : 'text-[8px]'} text-amber-500">Camera</span>
+            </div>
+            <div class="italic ${large ? 'text-[12.5px]' : 'text-[9.5px]'} text-slate-700 leading-snug font-medium">
+              "- In bản cứng bài nhóm<br/>- Nộp phòng A2-304 trước 15h T5"
+            </div>
+          </div>`;
+      }
+      return '';
+    }
+
+    /* ============== 4. SEED DATA (5 REALISTIC NOTES) & STATE ============== */
+    function getInitialSeedNotes() {
+      return [
+        {
+          id: 1,
+          tone: 'lavender',
+          pinned: true,
+          source: 'Obsidian · PC',
+          timestamp: 'Hôm qua · 22:15',
+          text: 'Báo cáo tuần 6 — Phân tích yêu cầu\n• Tổng hợp bảng kết quả phỏng vấn 3 user\n• Chốt phần phân tích số liệu và biểu đồ BPMN\n• Đối chiếu giả thuyết A & B trong README\n• Gửi link repo cho nhóm review trước hạn\n• Chuẩn bị 3 câu hỏi phản biện nhanh',
+          raw: '',
+          showingRaw: false,
+          changes: [],
+          voiceDuration: '',
+          attachment: null,
+          reminders: [
+            { id: 'r1-1', date: TODAY_STR, time: '20:00', source: 'manual', active: true },
+            { id: 'r1-2', date: TOMORROW_STR, time: '09:00', source: 'auto', active: true }
+          ],
+          done: false
+        },
+        {
+          id: 2,
+          tone: 'yellow',
+          pinned: true,
+          source: 'Điện thoại · Ghi nhanh',
+          timestamp: 'Hôm nay · 14:20',
+          text: 'Nhắn Hùng gửi slide Thứ 5, mua đồ ăn lẩu 18:00 tối',
+          raw: 'nhán H gủi sl t5, mua đô lẩu 6h tối',
+          showingRaw: false,
+          changes: [
+            { from: 'nhán H', to: 'nhắn Hùng' },
+            { from: 'gủi', to: 'gửi' },
+            { from: 'sl', to: 'slide' },
+            { from: 't5', to: 'Thứ 5' },
+            { from: '6h tối', to: '18:00 tối' }
+          ],
+          voiceDuration: '',
+          attachment: null,
+          reminders: [
+            { id: 'r2-1', date: TODAY_STR, time: '17:30', source: 'auto', active: true },
+            { id: 'r2-2', date: TOMORROW_STR, time: '08:00', source: 'manual', active: true }
+          ],
+          done: false
+        },
+        {
+          id: 3,
+          tone: 'mint',
+          pinned: false,
+          source: 'Giọng nói · 0:07',
+          timestamp: 'Hôm nay · 11:05',
+          text: 'Nhớ nhắn giảng viên xin đổi lịch thuyết trình sang sáng Thứ 6 lúc 9 giờ ở phòng H201',
+          raw: '',
+          showingRaw: false,
+          changes: [],
+          voiceDuration: '0:07',
+          attachment: null,
+          reminders: [
+            { id: 'r3-1', date: FRIDAY_STR, time: '08:00', source: 'auto', active: true }
+          ],
+          done: false
+        },
+        {
+          id: 4,
+          tone: 'sky',
+          pinned: false,
+          source: 'Zalo · Tin nhắn tự gửi',
+          timestamp: '14/10 · 21:05',
+          text: 'Mật khẩu email sinh viên (@st.neu.edu.vn)\nLưu ngày 14/10 tại Cloud của tôi',
+          secretValue: 'Neu@2026#K64',
+          secretRevealed: false,
+          raw: '',
+          showingRaw: false,
+          changes: [],
+          voiceDuration: '',
+          attachment: null,
+          reminders: [],
+          done: false
+        },
+        {
+          id: 5,
+          tone: 'sand',
+          pinned: false,
+          source: 'Thư viện ảnh · iPhone',
+          timestamp: 'Thứ 3 · 09:45',
+          text: 'Ảnh slide IMG_4021.JPG — Chụp 09:45 Thứ 3',
+          raw: '',
+          showingRaw: false,
+          changes: [],
+          voiceDuration: '',
+          attachment: {
+            type: 'image',
+            mockKind: 'slide',
+            name: 'IMG_4021.JPG',
+            size: '2.4 MB',
+            url: '',
+            scanned: false,
+            scanning: false,
+            extractedText: 'Chương 4: Phân tích yêu cầu & BPMN\n• Vẽ sơ đồ quy trình nghiệp vụ nhóm\n• Nộp bài tập thực hành trên LMS trước 17:00 Thứ 6 (04/12)',
+            detectedDate: FRIDAY_STR,
+            detectedTime: '08:30'
+          },
+          reminders: [],
+          done: false
+        }
+      ];
+    }
+
+    function getInitialNotifs() {
+      return [
+        { time: '20:00 Hôm nay', title: 'Bản tin gom việc 20:00', body: 'Bạn có 5 lần nhắc đang bật trên 3 tờ giấy nhớ.', unread: true, noteId: 1 },
+        { time: '14:22 Hôm nay', title: 'Đã làm rõ ghi chú viết tắt', body: 'nhán H gủi sl t5 → Nhắn Hùng gửi slide Thứ 5', unread: true, noteId: 2 }
+      ];
+    }
+
+    let currentFilter = 'all';
+    let composerTone = 'yellow';
+    let voiceTone = 'mint';
+    let notifEnabled = true;
+    let lastPushedNoteId = 1;
+    let activeDetailNoteId = null;
+    let detailDiffOpen = false;
+    let pendingAttachment = null;
+    let playingAudioId = null;
+
+    let composerReminders = [];
+    let voiceReminders = [];
+
+    let stickyNotes = getInitialSeedNotes();
+    let notifLog = getInitialNotifs();
+
+    function resetDemoData() {
+      stopAllVoice();
+      stickyNotes = getInitialSeedNotes();
+      notifLog = getInitialNotifs();
+      currentFilter = 'all';
+      document.getElementById('search-input').value = '';
+      document.querySelectorAll('.filter-chip').forEach((el, idx) => {
+        if (idx === 0) el.className = 'filter-chip active text-[11.5px] font-semibold px-3 py-1 rounded-full border transition whitespace-nowrap bg-slate-900 text-white border-slate-900';
+        else el.className = 'filter-chip text-[11.5px] font-semibold px-3 py-1 rounded-full border transition whitespace-nowrap bg-white text-slate-600 border-slate-200 hover:border-slate-300';
+      });
+      renderBoard();
+      showToast('Đã khôi phục 5 giấy nhớ mẫu ban đầu');
+    }
+
+    /* ============== 5. RENDER 2-COLUMN BOARD ============== */
+    function renderBoard() {
+      const rawQ = document.getElementById('search-input').value.trim();
+      const q = stripAccents(rawQ);
+      document.getElementById('clear-search-btn').classList.toggle('hidden', !rawQ);
+
+      const filtered = stickyNotes.filter(n => {
+        const activeRems = getActiveReminders(n);
+        if (currentFilter === 'remind' && activeRems.length === 0) return false;
+        if (currentFilter === 'voice' && !n.voiceDuration && !n.source.includes('Giọng nói')) return false;
+        if (currentFilter === 'media' && !n.attachment) return false;
+        if (['Obsidian', 'Điện thoại'].includes(currentFilter) && !n.source.includes(currentFilter)) return false;
+
+        if (q) {
+          const ocrText = n.attachment ? (n.attachment.name + ' ' + n.attachment.extractedText) : '';
+          const remText = activeRems.map(r => formatVietnameseReminder(r.date, r.time)).join(' ');
+          const hay = stripAccents(n.text + ' ' + n.raw + ' ' + n.source + ' ' + remText + ' ' + ocrText);
+          return q.split(/\s+/).every(tok => hay.includes(tok));
+        }
+        return true;
+      });
+
+      const pinned = filtered.filter(n => n.pinned);
+      const others = filtered.filter(n => !n.pinned);
+
+      document.getElementById('pinned-section').innerHTML = pinned.length
+        ? `<div class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 px-1">Đã ghim (${pinned.length})</div>
+           <div class="grid grid-cols-2 gap-2.5 items-start">${pinned.map(renderCard).join('')}</div>`
+        : '';
+
+      document.getElementById('others-section').innerHTML = others.length
+        ? `<div class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 px-1 mt-1">Giấy nhớ khác (${others.length})</div>
+           <div class="grid grid-cols-2 gap-2.5 items-start">${others.map(renderCard).join('')}</div>`
+        : (pinned.length ? '' : `<div class="text-center py-10 text-xs text-slate-400">Không tìm thấy tờ giấy nhớ nào khớp.</div>`);
+
+      document.getElementById('bell-dot').classList.toggle('hidden', !notifLog.some(x => x.unread));
+    }
+
+    function isLongNote(text) {
+      return text.length > 105 || (text.match(/\n/g) || []).length >= 4;
+    }
+
+    function renderCard(n) {
+      const displayBody = n.showingRaw && n.raw ? n.raw : n.text;
+      const longFlag = isLongNote(displayBody);
+
+      let attachHtml = '';
+      if (n.attachment) {
+        const a = n.attachment;
+        const scanOverlay = a.scanning
+          ? `<div class="absolute inset-0 bg-blue-600/15 backdrop-blur-[1px] rounded-xl flex items-center justify-center overflow-hidden">
+               <div class="scan-laser"></div>
+               <span class="text-[9.5px] font-bold text-blue-700 bg-white/95 px-2 py-0.5 rounded-full shadow">Đang scan...</span>
+             </div>`
+          : '';
+        if (a.type === 'image') {
+          const thumb = a.url
+            ? `<img src="${a.url}" alt="${a.name}" class="w-full h-16 object-cover rounded-xl border border-slate-900/5" />`
+            : renderMockPreview(a.mockKind || 'slide', false);
+          attachHtml = `<div class="relative mb-2">${thumb}${scanOverlay}</div>`;
+        } else {
+          attachHtml = `
+            <div class="relative mb-2 flex items-center gap-1.5 bg-white/75 border border-slate-900/5 rounded-xl px-2 py-1.5">
+              <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <span class="text-[10.5px] font-semibold text-slate-700 truncate flex-1">${a.name}</span>
+              ${scanOverlay}
+            </div>`;
+        }
+      }
+
+      const cardScanBtn = (n.attachment && !n.attachment.scanned && !n.attachment.scanning)
+        ? `<button onclick="event.stopPropagation(); scanCardDirectly(${n.id})" class="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 bg-white/90 hover:bg-blue-600 hover:text-white px-2 py-1 rounded-full border border-blue-200 transition shadow-sm">
+             <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+             <span>Scan chữ (OCR)</span>
+           </button>`
+        : '';
+
+      const secretCardHtml = n.secretValue
+        ? `<div class="mt-2 flex items-center justify-between gap-1 bg-white/80 rounded-lg px-2 py-1 border border-sky-200/70">
+             <span class="font-mono text-[10.5px] font-bold text-slate-700 truncate">${n.secretRevealed ? n.secretValue : '••••••••'}</span>
+             <button onclick="event.stopPropagation(); copyText('${n.secretValue}')" class="text-[9.5px] font-semibold text-blue-600 hover:underline shrink-0">Copy</button>
+           </div>`
+        : '';
+
+      const voicePill = n.voiceDuration
+        ? `<div class="mt-1.5"><span class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-white/80 px-2 py-0.5 rounded-full border border-emerald-200/80">🎙 ${n.voiceDuration}</span></div>`
+        : '';
+
+      const clarifiedPill = (n.raw && n.changes && n.changes.length > 0)
+        ? `<div class="mt-1.5"><span class="inline-flex items-center gap-1 text-[10px] font-medium text-blue-700 bg-white/75 px-2 py-0.5 rounded-full border border-blue-200/60">Đã làm rõ ${n.changes.length} chỗ</span></div>`
+        : '';
+
+      // Show ONLY nearest active reminder + (+N) if more than 1
+      const activeRems = getActiveReminders(n);
+      let remPillHtml = `<span></span>`;
+      if (activeRems.length > 0) {
+        const nearest = formatVietnameseReminder(activeRems[0].date, activeRems[0].time);
+        const extra = activeRems.length > 1 ? ` (+${activeRems.length - 1})` : '';
+        remPillHtml = `
+          <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800/90 text-white truncate max-w-[140px]">
+            <svg class="w-2.5 h-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="truncate">${nearest}${extra}</span>
+          </span>`;
+      }
+
+      return `
+        <article id="note-card-${n.id}" onclick="openDetailModal(${n.id})" class="sticky-card cursor-pointer tone-${n.tone} border rounded-2xl p-3 shadow-sm flex flex-col justify-between ${n.done ? 'opacity-55' : ''}">
+          <div class="flex items-center justify-between gap-1 mb-1.5">
+            <span class="text-[10px] font-medium text-slate-500 truncate">${n.source}</span>
+            ${n.pinned ? `<svg class="w-3 h-3 text-slate-600 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>` : ''}
+          </div>
+
+          ${attachHtml}
+
+          <p class="clamp-4 text-[12.5px] leading-[1.45] font-medium text-slate-800 break-words whitespace-pre-line ${n.done ? 'line-through text-slate-500' : ''}">${displayBody}</p>
+          ${longFlag ? `<span class="text-[10.5px] font-semibold text-slate-500 mt-1">Xem thêm</span>` : ''}
+
+          ${secretCardHtml}
+          ${cardScanBtn}
+          ${voicePill}
+          ${clarifiedPill}
+
+          <div class="flex items-center justify-between gap-1.5 mt-2.5">
+            ${remPillHtml}
+            <button onclick="event.stopPropagation(); toggleDone(${n.id})" title="${n.done ? 'Mở lại' : 'Đánh dấu xong'}" class="w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition ${n.done ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white/80 border-slate-300 text-transparent hover:border-emerald-500'}">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
+          </div>
+        </article>
+      `;
+    }
+
+    function scanCardDirectly(id) {
+      const n = stickyNotes.find(x => x.id === id);
+      if (!n || !n.attachment) return;
+      n.attachment.scanning = true;
+      renderBoard();
+
+      setTimeout(() => {
+        n.attachment.scanning = false;
+        n.attachment.scanned = true;
+        n.text = n.attachment.extractedText;
+        if (n.attachment.detectedDate) {
+          const exists = n.reminders.some(r => r.date === n.attachment.detectedDate && r.time === n.attachment.detectedTime);
+          if (!exists) {
+            n.reminders.push({
+              id: 'rem-ocr-' + Date.now(),
+              date: n.attachment.detectedDate,
+              time: n.attachment.detectedTime || '08:30',
+              source: 'auto',
+              active: true
+            });
+          }
+        }
+        renderBoard();
+        const activeCount = getActiveReminders(n).length;
+        const label = formatVietnameseReminder(n.attachment.detectedDate, n.attachment.detectedTime || '08:30');
+        showPush(`Đã scan & thêm nhắc (${label})`, `${n.text.split('\n')[0]} · Tổng ${activeCount} lần nhắc`, n.id);
+      }, 900);
+    }
+
+    /* ============== 6. COLOR-MATCHED FULL DETAIL & EDIT MODAL ============== */
+    function openDetailModal(id) {
+      activeDetailNoteId = id;
+      detailDiffOpen = false;
+      playingAudioId = null;
+      renderDetailModal();
+      const m = document.getElementById('detail-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function renderDetailModal() {
+      const n = stickyNotes.find(x => x.id === activeDetailNoteId);
+      if (!n) return;
+
+      const card = document.getElementById('detail-card');
+      card.className = `modal-pop w-full max-w-[405px] max-h-[90vh] overflow-y-auto rounded-3xl border shadow-2xl p-4 flex flex-col gap-3 transition-colors duration-200 tone-${n.tone}`;
+
+      // Audio memo bar
+      const audioMemoHtml = n.voiceDuration
+        ? `<div class="flex items-center justify-between bg-white/75 border border-slate-900/5 rounded-2xl px-3 py-2">
+             <div class="flex items-center gap-2">
+               <button onclick="toggleAudioPlay(${n.id})" class="w-7 h-7 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs shrink-0">
+                 ${playingAudioId === n.id ? '❚❚' : '▶'}
+               </button>
+               <div>
+                 <div class="text-[11.5px] font-semibold text-slate-800">Bản ghi âm gốc (${n.voiceDuration})</div>
+                 <div class="text-[10.5px] text-slate-500">${playingAudioId === n.id ? 'Đang phát lại bản ghi âm...' : 'Chạm để nghe lại giọng nói'}</div>
+               </div>
+             </div>
+             <span class="text-[11px] font-bold text-emerald-700">🎙</span>
+           </div>`
+        : '';
+
+      // Password reveal/hide & copy box
+      const secretBoxHtml = n.secretValue
+        ? `<div class="flex items-center justify-between gap-2 bg-white/85 border border-sky-200/80 rounded-2xl px-3 py-2">
+             <span class="font-mono text-[13px] font-bold text-slate-800 tracking-wider">${n.secretRevealed ? n.secretValue : '••••••••••••'}</span>
+             <div class="flex items-center gap-1.5">
+               <button onclick="toggleSecretReveal(${n.id})" class="text-[11.5px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">${n.secretRevealed ? 'Ẩn' : 'Hiện'}</button>
+               <button onclick="copyText('${n.secretValue}')" class="text-[11.5px] font-semibold px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 transition">Copy</button>
+             </div>
+           </div>`
+        : '';
+
+      // Attachment viewer
+      let attachSection = '';
+      if (n.attachment) {
+        const a = n.attachment;
+        const scanOverlay = a.scanning
+          ? `<div class="absolute inset-0 bg-blue-600/15 backdrop-blur-[1px] rounded-xl flex items-center justify-center overflow-hidden">
+               <div class="scan-laser"></div>
+               <span class="text-[11px] font-bold text-blue-700 bg-white/95 px-3 py-1 rounded-full shadow">Đang scan nội dung...</span>
+             </div>`
+          : '';
+
+        const viewer = a.type === 'image'
+          ? (a.url
+              ? `<img src="${a.url}" alt="${a.name}" class="w-full max-h-44 object-cover rounded-xl border border-slate-900/10" />`
+              : renderMockPreview(a.mockKind || 'slide', true))
+          : `<div class="flex items-center gap-2.5 bg-white/85 border border-slate-900/10 rounded-xl p-3">
+               <div class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+               </div>
+               <div class="min-w-0 flex-1">
+                 <div class="text-[12.5px] font-semibold text-slate-800 truncate">${a.name}</div>
+                 <div class="text-[11px] text-slate-500">${a.size} · ${a.scanned ? 'Đã trích xuất chữ' : 'Chưa scan'}</div>
+               </div>
+             </div>`;
+
+        const scanBtn = !a.scanned && !a.scanning
+          ? `<button onclick="scanNoteInDetail(${n.id})" class="mt-2 w-full inline-flex items-center justify-center gap-1.5 text-[12px] font-semibold py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">
+               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+               Scan chữ trên ${a.type === 'image' ? 'ảnh' : 'file'} (OCR)
+             </button>`
+          : (a.scanned ? `<div class="mt-1.5 text-[11px] font-medium text-emerald-700">✓ Đã trích xuất nội dung vào tờ note</div>` : '');
+
+        attachSection = `
+          <div class="bg-white/60 rounded-2xl p-2.5 border border-slate-900/5">
+            <div class="relative">${viewer}${scanOverlay}</div>
+            ${scanBtn}
+          </div>`;
+      }
+
+      // Shorthand Diff Accordion
+      let diffAccordion = '';
+      if (n.raw && n.changes && n.changes.length > 0) {
+        const chips = n.changes.map(c =>
+          `<span class="inline-flex items-center gap-1 text-[11px] bg-white border border-slate-200 rounded-md px-2 py-0.5">
+             <del class="text-red-600/80">${c.from}</del>
+             <span class="text-slate-400">→</span>
+             <strong class="text-emerald-700">${c.to}</strong>
+           </span>`
+        ).join('');
+
+        diffAccordion = `
+          <div class="bg-white/75 rounded-2xl border border-blue-200/70 overflow-hidden">
+            <button onclick="detailDiffOpen=!detailDiffOpen; renderDetailModal()" class="w-full flex items-center justify-between px-3 py-2 text-[12px] font-semibold text-blue-700">
+              <span>Đối chiếu viết tắt &amp; chính tả (${n.changes.length} chỗ)</span>
+              <span>${detailDiffOpen ? '▴' : '▾'}</span>
+            </button>
+            ${detailDiffOpen ? `
+              <div class="px-3 pb-3 pt-1 border-t border-blue-100 space-y-2">
+                <div class="text-[11.5px] text-slate-600 bg-slate-100/80 rounded-lg px-2.5 py-1.5 italic">Bản gốc: "${n.raw}"</div>
+                <div class="flex flex-wrap gap-1.5">${chips}</div>
+                <button onclick="toggleRawClarified(${n.id})" class="text-[11.5px] font-semibold text-blue-600 hover:underline">
+                  ${n.showingRaw ? 'Chuyển sang bản đã làm rõ' : 'Dùng lại bản gốc viết tắt'}
+                </button>
+              </div>` : ''}
+          </div>`;
+      }
+
+      const multiRemHtml = renderMultiReminderManager('detail', n.reminders, 'detail-custom-date', 'detail-custom-time');
+
+      const tones = ['yellow', 'mint', 'sky', 'lavender', 'sand'];
+      const toneColors = { yellow: '#fef9c3', mint: '#dcfce7', sky: '#e0f2fe', lavender: '#ede9fe', sand: '#f1f5f9' };
+      const swatchesHtml = tones.map(t =>
+        `<button onclick="changeDetailTone(${n.id}, '${t}')" class="w-6 h-6 rounded-full border-2 transition ${n.tone === t ? 'border-slate-900 scale-110' : 'border-slate-900/15'}" style="background:${toneColors[t]}"></button>`
+      ).join('');
+
+      const currentBodyVal = n.showingRaw && n.raw ? n.raw : n.text;
+
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="inline-block text-[11px] font-bold text-slate-700 bg-white/80 px-2.5 py-0.5 rounded-full border border-slate-900/5">${n.source}</span>
+            <span class="text-[11px] text-slate-500 ml-1.5">${n.timestamp}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="openVoiceModal('detail')" title="Đọc thêm bằng giọng nói" class="w-8 h-8 rounded-full bg-white/80 hover:bg-blue-50 text-blue-600 flex items-center justify-center transition">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+            </button>
+            <button onclick="togglePin(${n.id}); renderDetailModal()" title="${n.pinned ? 'Bỏ ghim' : 'Ghim'}" class="w-8 h-8 rounded-full flex items-center justify-center transition ${n.pinned ? 'bg-slate-900 text-white' : 'bg-white/70 text-slate-600 hover:bg-white'}">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="${n.pinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.2"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+            </button>
+            <button onclick="saveAndCloseDetail()" class="w-8 h-8 rounded-full bg-white/70 hover:bg-white text-slate-600 flex items-center justify-center text-lg">&times;</button>
+          </div>
+        </div>
+
+        <textarea id="detail-textarea" rows="4" oninput="syncDetailText(${n.id}, this.value)" class="w-full bg-white/65 focus:bg-white/95 rounded-2xl p-3 text-[13.5px] leading-relaxed font-medium text-slate-800 border border-slate-900/5 focus:border-blue-400 outline-none resize-y transition">${currentBodyVal}</textarea>
+
+        ${audioMemoHtml}
+        ${secretBoxHtml}
+        ${attachSection}
+        ${diffAccordion}
+        ${multiRemHtml}
+
+        <!-- Bottom Color Swatches + Actions -->
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <div class="flex items-center gap-1.5">${swatchesHtml}</div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="toggleDone(${n.id}); renderDetailModal()" class="text-[12px] font-semibold px-3 py-1.5 rounded-xl border transition ${n.done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white/85 text-slate-700 border-slate-900/10 hover:bg-white'}">
+              ${n.done ? 'Mở lại' : 'Xong'}
+            </button>
+            <button onclick="saveAndCloseDetail()" class="text-[12px] font-semibold px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-blue-600 text-white shadow-sm transition">
+              Lưu &amp; Đóng
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleSecretReveal(id) {
+      const n = stickyNotes.find(x => x.id === id);
+      if (!n) return;
+      n.secretRevealed = !n.secretRevealed;
+      renderDetailModal();
+      renderBoard();
+    }
+
+    function toggleAudioPlay(id) {
+      playingAudioId = (playingAudioId === id) ? null : id;
+      renderDetailModal();
+      if (playingAudioId === id) {
+        clearTimeout(window._audioSim);
+        window._audioSim = setTimeout(() => { playingAudioId = null; renderDetailModal(); }, 3500);
+      }
+    }
+
+    function syncDetailText(id, val) {
+      const n = stickyNotes.find(x => x.id === id);
+      if (!n) return;
+      if (n.showingRaw) n.raw = val;
+      else n.text = val;
+    }
+
+    function toggleRawClarified(id) {
+      const n = stickyNotes.find(x => x.id === id);
+      if (!n) return;
+      n.showingRaw = !n.showingRaw;
+      renderDetailModal();
+      renderBoard();
+    }
+
+    function changeDetailTone(id, tone) {
+      const n = stickyNotes.find(x => x.id === id);
+      if (!n) return;
+      n.tone = tone;
+      renderDetailModal();
+      renderBoard();
+    }
+
+    function scanNoteInDetail(id) {
+      const n = stickyNotes.find(x => x.id === id);
+      if (!n || !n.attachment) return;
+      n.attachment.scanning = true;
+      renderDetailModal();
+
+      setTimeout(() => {
+        n.attachment.scanning = false;
+        n.attachment.scanned = true;
+        n.text = n.attachment.extractedText;
+        if (n.attachment.detectedDate) {
+          appendReminderToCtx('detail', n.attachment.detectedDate, n.attachment.detectedTime || '08:30', 'auto', false);
+        } else {
+          renderDetailModal();
+          renderBoard();
+        }
+      }, 900);
+    }
+
+    function saveAndCloseDetail() {
+      closeDetailModal();
+      renderBoard();
+    }
+
+    function closeDetailModal() {
+      activeDetailNoteId = null;
+      playingAudioId = null;
+      const m = document.getElementById('detail-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    /* ============== 7. COMPOSER MODAL (WITH MULTI-REMINDERS) ============== */
+    function openComposer() {
+      pendingAttachment = null;
+      composerReminders = [];
+      document.getElementById('composer-text').value = '';
+      renderComposerMultiRem();
+      renderComposerAttachment();
+
+      const m = document.getElementById('composer-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      setTimeout(() => document.getElementById('composer-text').focus(), 120);
+    }
+
+    function openComposerWithUpload(kind) {
+      openComposer();
+      setTimeout(() => {
+        if (kind === 'image') document.getElementById('real-image-input').click();
+        else document.getElementById('real-file-input').click();
+      }, 150);
+    }
+
+    function closeComposer() {
+      const m = document.getElementById('composer-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function renderComposerMultiRem() {
+      document.getElementById('composer-multi-rem-box').innerHTML =
+        renderMultiReminderManager('composer', composerReminders, 'comp-custom-date', 'comp-custom-time');
+    }
+
+    function fillComposerText(txt) {
+      const el = document.getElementById('composer-text');
+      el.value = txt;
+      el.focus();
+    }
+
+    function selectComposerTone(tone, btn) {
+      composerTone = tone;
+      document.querySelectorAll('.composer-swatch').forEach(s => {
+        s.classList.remove('border-slate-800');
+        s.classList.add('border-slate-200');
+      });
+      btn.classList.remove('border-slate-200');
+      btn.classList.add('border-slate-800');
+    }
+
+    function formatFileSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function handleRealUpload(event, kind) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      pendingAttachment = {
+        type: kind, mockKind: '', name: file.name, size: formatFileSize(file.size),
+        url: kind === 'image' ? URL.createObjectURL(file) : '',
+        fileObj: file, isTextFile: /\.(txt|md)$/i.test(file.name),
+        scanned: false, scanning: false, extractedText: '', detectedDate: '', detectedTime: ''
+      };
+      event.target.value = '';
+      renderComposerAttachment();
+      showToast('Đã đính kèm ' + file.name);
+    }
+
+    function attachSample(key) {
+      const presets = {
+        slide: {
+          type: 'image', mockKind: 'slide', name: 'Slide_Chuong4_BPMN.jpg', size: '1.8 MB', url: '',
+          scanned: false, scanning: false,
+          extractedText: 'Chương 4: Phân tích yêu cầu & BPMN — Nộp bài tập thực hành trước Thứ 6 (04/12)',
+          detectedDate: FRIDAY_STR, detectedTime: '08:30'
+        },
+        handwritten: {
+          type: 'image', mockKind: 'handwritten', name: 'GiayNote_VietTay.jpg', size: '1.2 MB', url: '',
+          scanned: false, scanning: false,
+          extractedText: '• In bản cứng báo cáo nhóm\n• Nộp tại phòng A2-304 trước 15:00 Thứ 5',
+          detectedDate: TOMORROW_STR, detectedTime: '14:00'
+        },
+        pdf: {
+          type: 'file', mockKind: '', name: 'DeCuong_OnTap_K64.pdf', size: '840 KB', url: '',
+          scanned: false, scanning: false,
+          extractedText: 'Đề cương ôn tập cuối kỳ: Chương 2, 4, 5 — Thi vấn đáp 08:00 Thứ 2 tuần sau',
+          detectedDate: '2026-12-07', detectedTime: '08:00'
+        }
+      };
+      pendingAttachment = { ...presets[key] };
+      renderComposerAttachment();
+      showToast('Đã gắn mẫu: ' + pendingAttachment.name);
+    }
+
+    function renderComposerAttachment() {
+      const area = document.getElementById('composer-attachment-area');
+      if (!pendingAttachment) {
+        area.classList.add('hidden');
+        area.innerHTML = '';
+        return;
+      }
+      const a = pendingAttachment;
+      area.classList.remove('hidden');
+
+      const preview = a.type === 'image'
+        ? (a.url ? `<img src="${a.url}" alt="${a.name}" class="w-full h-24 object-cover rounded-xl border border-slate-200" />` : renderMockPreview(a.mockKind || 'slide', false))
+        : `<div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl p-2.5">
+             <svg class="w-5 h-5 text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+             <span class="text-[12px] font-semibold text-slate-700 truncate">${a.name} (${a.size})</span>
+           </div>`;
+
+      const overlay = a.scanning
+        ? `<div class="absolute inset-0 bg-blue-600/15 backdrop-blur-[1px] rounded-xl flex items-center justify-center overflow-hidden">
+             <div class="scan-laser"></div>
+             <span class="text-[11px] font-bold text-blue-700 bg-white/95 px-2.5 py-1 rounded-full shadow">Đang scan...</span>
+           </div>`
+        : '';
+
+      let footer = '';
+      if (!a.scanned && !a.scanning) {
+        footer = `
+          <div class="flex items-center justify-between mt-2 gap-2">
+            <span class="text-[11px] text-slate-500">Lưu luôn hoặc trích xuất chữ:</span>
+            <button onclick="runComposerScan()" class="text-[11.5px] font-semibold px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition shrink-0">
+              Scan nội dung (OCR)
+            </button>
+          </div>`;
+      } else if (a.scanned) {
+        footer = `
+          <div class="mt-2 bg-white border border-blue-200 rounded-xl p-2">
+            <div class="text-[11px] font-semibold text-blue-600 mb-1">Nội dung đã scan (có thể sửa):</div>
+            <textarea id="scanned-result-box" rows="2" class="w-full text-[12px] text-slate-800 border border-slate-200 rounded-lg p-1.5 outline-none focus:border-blue-400">${a.extractedText}</textarea>
+          </div>`;
+      }
+
+      area.innerHTML = `
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-semibold text-slate-500 truncate">${a.name}</span>
+          <button onclick="pendingAttachment=null; renderComposerAttachment()" class="text-[11px] font-medium text-red-500 hover:underline ml-2">Gỡ</button>
+        </div>
+        <div class="relative">${preview}${overlay}</div>
+        ${footer}
+      `;
+    }
+
+    function runComposerScan() {
+      if (!pendingAttachment) return;
+      pendingAttachment.scanning = true;
+      renderComposerAttachment();
+
+      const complete = (txt, dDate, dTime) => {
+        setTimeout(() => {
+          if (!pendingAttachment) return;
+          pendingAttachment.scanning = false;
+          pendingAttachment.scanned = true;
+          pendingAttachment.extractedText = txt;
+          if (dDate) appendReminderToCtx('composer', dDate, dTime || '08:30', 'auto', true);
+          renderComposerAttachment();
+          showToast('Đã scan xong & tự thêm lịch nhắc');
+        }, 850);
+      };
+
+      if (pendingAttachment.fileObj && pendingAttachment.isTextFile) {
+        const reader = new FileReader();
+        reader.onload = (e) => complete(String(e.target.result || '').trim().slice(0, 300) || 'File trống.', TOMORROW_STR, '09:00');
+        reader.readAsText(pendingAttachment.fileObj);
+      } else if (pendingAttachment.extractedText) {
+        complete(pendingAttachment.extractedText, pendingAttachment.detectedDate, pendingAttachment.detectedTime);
+      } else {
+        complete(`Nội dung scan từ ${pendingAttachment.name}: Hoàn thiện bài nhóm & gửi slide trước Thứ 6`, FRIDAY_STR, '08:30');
+      }
+    }
+
+    function saveNewNote() {
+      const rawInput = document.getElementById('composer-text').value.trim();
+      if (!rawInput && !pendingAttachment) {
+        showToast('Hãy nhập nội dung hoặc đính kèm ảnh/file trước nhé');
+        return;
+      }
+
+      let finalText = '';
+      let rawText = '';
+      let changes = [];
+
+      if (rawInput) {
+        const fixed = fixVietnameseNote(rawInput);
+        finalText = fixed.text;
+        if (fixed.changes.length > 0) {
+          rawText = rawInput;
+          changes = fixed.changes;
+        }
+      }
+
+      let savedAttach = null;
+      if (pendingAttachment) {
+        savedAttach = { ...pendingAttachment };
+        if (savedAttach.scanned) {
+          const box = document.getElementById('scanned-result-box');
+          const scanVal = box ? box.value.trim() : savedAttach.extractedText;
+          savedAttach.extractedText = scanVal;
+          finalText = finalText ? `${finalText}\n${scanVal}` : scanVal;
+        } else if (!finalText) {
+          finalText = `${savedAttach.name} (${savedAttach.size})`;
+        }
+      }
+
+      const newId = Date.now();
+      const savedRems = composerReminders.map(r => ({ ...r }));
+
+      stickyNotes.unshift({
+        id: newId,
+        tone: composerTone,
+        pinned: true,
+        source: savedAttach ? (savedAttach.type === 'image' ? 'Thư viện ảnh' : 'File đính kèm') : 'Điện thoại · Ghi nhanh',
+        timestamp: 'Vừa xong',
+        text: finalText,
+        raw: rawText,
+        showingRaw: false,
+        changes,
+        voiceDuration: '',
+        attachment: savedAttach,
+        reminders: savedRems,
+        done: false
+      });
+
+      closeComposer();
+      renderBoard();
+      const activeRems = sortReminders(savedRems.filter(r => r.active));
+      if (activeRems.length > 0) {
+        const label = formatVietnameseReminder(activeRems[0].date, activeRems[0].time);
+        showPush(`Đã lưu & đặt ${activeRems.length} lần nhắc`, `${finalText.split('\n')[0]} · Gần nhất: ${label}`, newId);
+      } else {
+        showToast(changes.length > 0 ? `Đã dán & làm rõ ${changes.length} chỗ viết tắt` : 'Đã dán tờ giấy nhớ mới');
+      }
+    }
+
+    /* ============== 8. VOICE-TO-TEXT ENGINE (WITH MULTI-REMINDERS) ============== */
+    const VOICE_SAMPLES = [
+      'Nhắc nộp báo cáo nhóm trước 17 giờ ngày mai',
+      'Chiều thứ sáu 14 giờ họp nhóm phòng H201',
+      'Nhắn mẹ tối nay 7 giờ về ăn cơm'
+    ];
+
+    let voiceMode = 'new';
+    let recognition = null;
+    let isRecording = false;
+    let voiceSeconds = 0;
+    let voiceTimerInterval = null;
+    let simStreamInterval = null;
+
+    function openVoiceModal(mode) {
+      voiceMode = mode;
+      stopAllVoice();
+      voiceSeconds = 0;
+      voiceReminders = [];
+      document.getElementById('voice-timer').textContent = '00:00';
+      document.getElementById('voice-transcript').value = '';
+      document.getElementById('voice-status-msg').textContent = 'Bấm nút mic để nói tiếng Việt hoặc chọn câu nói mẫu bên dưới';
+      renderVoiceMultiRem();
+
+      const isNew = (mode === 'new');
+      document.getElementById('voice-color-row').classList.toggle('hidden', !isNew);
+      document.getElementById('voice-modal-title').textContent = isNew ? 'Ghi âm thành giấy nhớ' : 'Đọc thêm vào ghi chú';
+      document.getElementById('voice-save-btn').textContent = isNew ? 'Lưu thành giấy nhớ' : 'Chèn chữ vào ghi chú';
+
+      const m = document.getElementById('voice-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeVoiceModal() {
+      stopAllVoice();
+      const m = document.getElementById('voice-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function renderVoiceMultiRem() {
+      document.getElementById('voice-multi-rem-box').innerHTML =
+        renderMultiReminderManager('voice', voiceReminders, 'voice-custom-date', 'voice-custom-time');
+    }
+
+    function selectVoiceTone(tone, btn) {
+      voiceTone = tone;
+      document.querySelectorAll('.voice-swatch').forEach(s => {
+        s.classList.remove('border-slate-800');
+        s.classList.add('border-slate-200');
+      });
+      btn.classList.remove('border-slate-200');
+      btn.classList.add('border-slate-800');
+    }
+
+    function updateVoiceTimerUI() {
+      const m = String(Math.floor(voiceSeconds / 60)).padStart(2, '0');
+      const s = String(voiceSeconds % 60).padStart(2, '0');
+      document.getElementById('voice-timer').textContent = `${m}:${s}`;
+    }
+
+    function setRecordingUI(active) {
+      isRecording = active;
+      document.getElementById('voice-eq').classList.toggle('eq-active', active);
+      const btn = document.getElementById('voice-toggle-btn');
+      if (active) {
+        btn.className = 'inline-flex items-center gap-1.5 text-[12px] font-semibold px-4 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white shadow-sm active:scale-95 transition';
+        btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-sm bg-white inline-block"></span><span>Dừng ghi</span>`;
+      } else {
+        btn.className = 'inline-flex items-center gap-1.5 text-[12px] font-semibold px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-sm active:scale-95 transition';
+        btn.innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg><span>Bắt đầu nói</span>`;
+      }
+    }
+
+    function stopAllVoice() {
+      if (simStreamInterval) { clearInterval(simStreamInterval); simStreamInterval = null; }
+      if (voiceTimerInterval) { clearInterval(voiceTimerInterval); voiceTimerInterval = null; }
+      if (recognition) { try { recognition.stop(); } catch (e) {} recognition = null; }
+      setRecordingUI(false);
+    }
+
+    function toggleRealRecording() {
+      if (isRecording) {
+        stopAllVoice();
+        document.getElementById('voice-status-msg').textContent = 'Đã dừng ghi âm.';
+        return;
+      }
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        document.getElementById('voice-status-msg').textContent = 'Khung preview chưa hỗ trợ micro. Hãy chạm 1 trong 3 câu nói mẫu bên dưới!';
+        return;
+      }
+      try {
+        recognition = new SpeechRec();
+        recognition.lang = 'vi-VN';
+        recognition.interimResults = true;
+        recognition.continuous = true;
+        let finalTranscript = document.getElementById('voice-transcript').value.trim();
+        if (finalTranscript) finalTranscript += ' ';
+
+        recognition.onstart = () => {
+          setRecordingUI(true);
+          document.getElementById('voice-status-msg').textContent = 'Đang nghe tiếng Việt...';
+          voiceTimerInterval = setInterval(() => { voiceSeconds++; updateVoiceTimerUI(); }, 1000);
+        };
+        recognition.onresult = (event) => {
+          let interim = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const chunk = event.results[i][0].transcript;
+            if (event.results[i].isFinal) finalTranscript += chunk + ' ';
+            else interim += chunk;
+          }
+          document.getElementById('voice-transcript').value = (finalTranscript + interim).trim();
+          detectVoiceDeadline();
+        };
+        recognition.onerror = () => {
+          stopAllVoice();
+          document.getElementById('voice-status-msg').textContent = 'Không mở được micro. Hãy chạm 1 trong 3 câu mẫu bên dưới để test!';
+        };
+        recognition.onend = () => { if (isRecording) stopAllVoice(); };
+        recognition.start();
+      } catch (e) {
+        stopAllVoice();
+      }
+    }
+
+    function simulateVoiceStream(idx) {
+      stopAllVoice();
+      const words = VOICE_SAMPLES[idx].split(' ');
+      let i = 0;
+      const box = document.getElementById('voice-transcript');
+      let built = '';
+      voiceSeconds = 0;
+      updateVoiceTimerUI();
+      setRecordingUI(true);
+      document.getElementById('voice-status-msg').textContent = 'Đang chuyển giọng nói thành chữ...';
+      voiceTimerInterval = setInterval(() => { voiceSeconds++; updateVoiceTimerUI(); }, 1000);
+
+      simStreamInterval = setInterval(() => {
+        if (i < words.length) {
+          built += (i === 0 ? '' : ' ') + words[i];
+          box.value = built;
+          i++;
+        } else {
+          stopAllVoice();
+          if (voiceSeconds < 4) { voiceSeconds = 5; updateVoiceTimerUI(); }
+          detectVoiceDeadline();
+          document.getElementById('voice-status-msg').textContent = 'Đã xong! Bạn có thể thêm nhiều lần nhắc bên dưới.';
+        }
+      }, 135);
+    }
+
+    function clearVoiceTranscript() {
+      stopAllVoice();
+      voiceSeconds = 0;
+      updateVoiceTimerUI();
+      document.getElementById('voice-transcript').value = '';
+    }
+
+    function detectVoiceDeadline() {
+      const txt = document.getElementById('voice-transcript').value.trim();
+      let dDate = '', dTime = '';
+      if (/17\s*giờ\s*ngày\s*mai/i.test(txt)) { dDate = TOMORROW_STR; dTime = '17:00'; }
+      else if (/thứ\s*sáu.*14\s*giờ/i.test(txt)) { dDate = FRIDAY_STR; dTime = '14:00'; }
+      else if (/tối\s*nay.*7\s*giờ/i.test(txt)) { dDate = TODAY_STR; dTime = '19:00'; }
+
+      if (dDate) {
+        appendReminderToCtx('voice', dDate, dTime, 'auto', true);
+      }
+    }
+
+    function saveVoiceResult() {
+      stopAllVoice();
+      const rawText = document.getElementById('voice-transcript').value.trim();
+      if (!rawText) { showToast('Chưa có nội dung giọng nói'); return; }
+
+      const fixed = fixVietnameseNote(rawText);
+      const finalText = fixed.text;
+      const durSec = Math.max(voiceSeconds, 5);
+      const durStr = `${Math.floor(durSec / 60)}:${String(durSec % 60).padStart(2, '0')}`;
+
+      if (voiceMode === 'composer') {
+        const el = document.getElementById('composer-text');
+        el.value = el.value.trim() ? `${el.value.trim()}\n${finalText}` : finalText;
+        voiceReminders.forEach(r => appendReminderToCtx('composer', r.date, r.time, r.source, true));
+        closeVoiceModal();
+        showToast('Đã chèn nội dung giọng nói');
+        return;
+      }
+
+      if (voiceMode === 'detail' && activeDetailNoteId) {
+        const n = stickyNotes.find(x => x.id === activeDetailNoteId);
+        if (n) {
+          n.text = n.text.trim() ? `${n.text.trim()}\n${finalText}` : finalText;
+          if (!n.voiceDuration) n.voiceDuration = durStr;
+          voiceReminders.forEach(r => appendReminderToCtx('detail', r.date, r.time, r.source, true));
+          renderDetailModal();
+          renderBoard();
+        }
+        closeVoiceModal();
+        showToast('Đã đọc thêm vào tờ giấy nhớ');
+        return;
+      }
+
+      const newId = Date.now();
+      const savedRems = voiceReminders.map(r => ({ ...r }));
+      stickyNotes.unshift({
+        id: newId,
+        tone: voiceTone,
+        pinned: true,
+        source: `Giọng nói · ${durStr}`,
+        timestamp: 'Vừa xong',
+        text: finalText,
+        raw: fixed.changes.length > 0 ? rawText : '',
+        showingRaw: false,
+        changes: fixed.changes,
+        voiceDuration: durStr,
+        attachment: null,
+        reminders: savedRems,
+        done: false
+      });
+
+      closeVoiceModal();
+      renderBoard();
+      const activeRems = sortReminders(savedRems.filter(r => r.active));
+      if (activeRems.length > 0) {
+        const label = formatVietnameseReminder(activeRems[0].date, activeRems[0].time);
+        showPush(`Đã lưu & đặt ${activeRems.length} lần nhắc`, `${finalText} · Gần nhất: ${label}`, newId);
+      } else {
+        showToast('Đã lưu giấy nhớ từ giọng nói');
+      }
+    }
+
+    /* ============== 9. FILTER, PIN, DONE & PUSH NOTIFICATIONS ============== */
+    function setFilter(val, btn) {
+      currentFilter = val;
+      document.querySelectorAll('.filter-chip').forEach(el => {
+        el.className = 'filter-chip text-[11.5px] font-semibold px-3 py-1 rounded-full border transition whitespace-nowrap bg-white text-slate-600 border-slate-200 hover:border-slate-300';
+      });
+      btn.className = 'filter-chip active text-[11.5px] font-semibold px-3 py-1 rounded-full border transition whitespace-nowrap bg-slate-900 text-white border-slate-900';
+      renderBoard();
+    }
+
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      renderBoard();
+    }
+
+    function togglePin(id) {
+      const n = stickyNotes.find(x => x.id === id);
+      if (!n) return;
+      n.pinned = !n.pinned;
+      renderBoard();
+    }
+
+    function toggleDone(id) {
+      const n = stickyNotes.find(x => x.id === id);
+      if (!n) return;
+      n.done = !n.done;
+      renderBoard();
+    }
+
+    function showPush(title, body, noteId) {
+      if (!notifEnabled) {
+        showToast('Thông báo đang tắt trong Trung tâm thông báo');
+        return;
+      }
+      lastPushedNoteId = noteId;
+      document.getElementById('push-title').textContent = title;
+      document.getElementById('push-body').textContent = body;
+      const b = document.getElementById('push-banner');
+      b.classList.add('show');
+
+      notifLog.unshift({ time: 'Vừa xong', title, body, unread: true, noteId });
+      renderBoard();
+
+      clearTimeout(window._pushTimer);
+      window._pushTimer = setTimeout(() => b.classList.remove('show'), 6500);
+    }
+
+    function triggerPushDemo() {
+      const target = stickyNotes.find(n => getActiveReminders(n).length > 0 && !n.done) || stickyNotes[0];
+      if (!target) return;
+      const activeRems = getActiveReminders(target);
+      const label = activeRems.length > 0 ? formatVietnameseReminder(activeRems[0].date, activeRems[0].time) : '20:00';
+      const extra = activeRems.length > 1 ? ` (+${activeRems.length - 1} lần khác)` : '';
+      showPush(`Nhắc việc (${label})`, `${target.text.split('\n')[0]} · ${target.source}${extra}`, target.id);
+    }
+
+    function openPushedNoteDetail() {
+      dismissPush();
+      if (lastPushedNoteId) openDetailModal(lastPushedNoteId);
+    }
+
+    function snoozePush() {
+      dismissPush();
+      showToast('Sẽ nhắc lại tờ note này sau 15 phút');
+    }
+
+    function dismissPush() {
+      document.getElementById('push-banner').classList.remove('show');
+    }
+
+    function openNotifCenter() {
+      notifLog.forEach(x => x.unread = false);
+      renderBoard();
+
+      const listHtml = notifLog.map(x => `
+        <div onclick="closeModal(); if(${x.noteId}) openDetailModal(${x.noteId});" class="cursor-pointer border border-slate-100 hover:border-blue-200 bg-slate-50/70 rounded-xl p-2.5 mb-2 transition">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 mb-0.5">
+            <strong class="text-slate-700">${x.title}</strong>
+            <span>${x.time}</span>
+          </div>
+          <div class="text-[12px] text-slate-600 leading-snug">${x.body}</div>
+        </div>
+      `).join('');
+
+      const body = `
+        <label class="flex items-center justify-between bg-slate-100 rounded-xl px-3 py-2.5 mb-3 cursor-pointer">
+          <span class="text-[12.5px] font-semibold text-slate-700">Bật thông báo đẩy đa thiết bị</span>
+          <input type="checkbox" ${notifEnabled ? 'checked' : ''} onchange="notifEnabled=this.checked; showToast(notifEnabled?'Đã bật thông báo đẩy':'Đã tắt thông báo đẩy')" class="w-4 h-4 accent-blue-600" />
+        </label>
+        <div class="max-h-[260px] overflow-y-auto pr-0.5">${listHtml}</div>
+      `;
+
+      const footer = `
+        <button onclick="closeModal(); triggerPushDemo();" class="text-xs font-semibold px-3 py-2 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100">Thử bắn thông báo</button>
+        <button onclick="closeModal()" class="text-xs font-semibold px-3.5 py-2 rounded-xl bg-slate-900 text-white">Đóng</button>
+      `;
+
+      document.getElementById('modal-title').textContent = 'Trung tâm thông báo';
+      document.getElementById('modal-body').innerHTML = body;
+      document.getElementById('modal-footer').innerHTML = footer;
+      const m = document.getElementById('modal-backdrop');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeModal() {
+      const m = document.getElementById('modal-backdrop');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function copyText(val) {
+      const ta = document.createElement('textarea');
+      ta.value = val;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      showToast('Đã sao chép mật khẩu vào bộ nhớ tạm');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0', 'translate-y-6');
+      t.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(window._tTimer);
+      window._tTimer = setTimeout(() => {
+        t.classList.add('opacity-0', 'translate-y-6');
+        t.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    /* Init */
+    renderBoard();
+  </script>
+</body>
+</html>

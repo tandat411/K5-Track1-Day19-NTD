@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StickyNotes — Gom việc từ ghi chú (Case 5)</title>
+  <style>
+    :root {
+      --bg: #eaeae4;
+      --surface: #ffffff;
+      --border: #d9d7ce;
+      --border-strong: #c8c5b9;
+      --text: #272724;
+      --text-muted: #5f5d56;
+      --text-subtle: #88857c;
+
+      --accent: #4c6b5d;
+      --accent-hover: #3e584c;
+      --accent-soft: #e6f0eb;
+
+      /* Distinct yet calm low-gamma sticky paper tones by source */
+      --note-phone: #fff8dc;
+      --note-phone-border: #e2d39b;
+      --note-phone-top: #cfb256;
+
+      --note-obsidian: #efeefb;
+      --note-obsidian-border: #cac8e6;
+      --note-obsidian-top: #7d79b8;
+
+      --note-zalo: #e6f3fa;
+      --note-zalo-border: #bad5e6;
+      --note-zalo-top: #5893ba;
+
+      --warn-bg: #f6e7df;
+      --warn-text: #8c4830;
+      --danger: #9c4a44;
+
+      --radius: 10px;
+      --radius-sm: 6px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14.5px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    .app {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 20px 16px 64px;
+    }
+
+    /* 1. Topbar (Context + Primary Action) */
+    .topbar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .title-block {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .title-block h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .context-line {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      min-height: 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .btn:hover {
+      background: #f9f8f5;
+      border-color: #c2bfb4;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 5px 8px;
+      min-height: 30px;
+      font-size: 12.5px;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(44, 44, 41, 0.06);
+      color: var(--text);
+    }
+
+    .btn-danger {
+      color: var(--danger);
+    }
+
+    .icon {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    /* 2. Filter & Search Bar */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .filter-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      max-width: 100%;
+    }
+
+    .filter-tab {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .filter-tab.active {
+      background: var(--accent-soft);
+      border-color: #cbdcd4;
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .search-box {
+      position: relative;
+      width: 240px;
+      max-width: 100%;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 7px 11px 7px 32px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .search-box input:focus {
+      border-color: var(--accent);
+    }
+
+    .search-box .icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-subtle);
+    }
+
+    /* 3. Sticky Note Board (Separated Groups) */
+    .board-group {
+      margin-bottom: 24px;
+    }
+
+    .group-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.01em;
+    }
+
+    .group-count {
+      font-weight: 500;
+      color: var(--text-subtle);
+    }
+
+    .sticky-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    /* Individual Sticky Note Card */
+    .sticky {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+      max-width: 100%;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      border-top-width: 4px;
+      padding: 14px;
+      min-height: 172px;
+      box-shadow: 0 2px 6px rgba(32, 32, 28, 0.06);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+
+    .sticky > div {
+      min-width: 0;
+    }
+
+    .sticky:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 12px rgba(32, 32, 28, 0.09);
+    }
+
+    .sticky[data-source="Điện thoại"] {
+      background: var(--note-phone);
+      border-color: var(--note-phone-border);
+      border-top-color: var(--note-phone-top);
+    }
+
+    .sticky[data-source="Obsidian"] {
+      background: var(--note-obsidian);
+      border-color: var(--note-obsidian-border);
+      border-top-color: var(--note-obsidian-top);
+    }
+
+    .sticky[data-source="Zalo"] {
+      background: var(--note-zalo);
+      border-color: var(--note-zalo-border);
+      border-top-color: var(--note-zalo-top);
+    }
+
+    .sticky.is-done {
+      opacity: 0.62;
+    }
+
+    .sticky.is-done .sticky-text {
+      text-decoration: line-through;
+    }
+
+    /* Top row inside sticky: source + deadline */
+    .sticky-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      min-width: 0;
+    }
+
+    .source-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 500;
+      min-width: 0;
+    }
+
+    .due-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 500;
+      background: rgba(44, 44, 41, 0.06);
+      color: var(--text);
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .due-pill.urgent {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    /* Middle content inside sticky */
+    .sticky-body {
+      flex: 1;
+      min-width: 0;
+      margin-bottom: 12px;
+    }
+
+    .sticky-text {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .sticky-thumb-wrap {
+      margin-top: 8px;
+      border: 1px solid rgba(44, 44, 41, 0.08);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--surface);
+    }
+
+    .sticky-thumb {
+      display: block;
+      width: 100%;
+      height: 82px;
+      object-fit: cover;
+    }
+
+    .sticky-file-name {
+      padding: 4px 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(44, 44, 41, 0.06);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Shorthand clarity box (directly supports Common Task) */
+    .shorthand-box {
+      margin-top: 9px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px dashed var(--border-strong);
+      font-size: 12.5px;
+      color: var(--text-muted);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .shorthand-box strong {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .shorthand-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .btn-mini {
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--accent);
+      cursor: pointer;
+    }
+
+    .btn-mini:hover {
+      background: var(--accent-soft);
+    }
+
+    /* Footer row inside sticky: reminder + actions */
+    .sticky-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(44, 44, 41, 0.08);
+    }
+
+    .reminder-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .reminder-btn.on {
+      background: var(--accent-soft);
+      border-color: #c8dcd2;
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .sticky-controls {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .check-done {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      margin-right: 4px;
+    }
+
+    .empty-board {
+      text-align: center;
+      padding: 36px 16px;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+      font-size: 13.5px;
+      background: var(--surface);
+    }
+
+    /* Modals (Add Note / Edit Note / Set Reminder) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(34, 34, 30, 0.3);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .input-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .input-tab {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: #faf9f6;
+      color: var(--text-muted);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .input-tab.active {
+      background: var(--accent-soft);
+      border-color: #c8dcd2;
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .panel {
+      display: none;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .input, .textarea, .select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .input:focus, .textarea:focus, .select:focus {
+      border-color: var(--accent);
+    }
+
+    .textarea {
+      min-height: 82px;
+      resize: vertical;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .sample-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .preview-box {
+      display: none;
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+      background: #faf9f6;
+    }
+
+    .preview-box.visible {
+      display: block;
+    }
+
+    .preview-box img {
+      width: 100%;
+      height: 110px;
+      object-fit: cover;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+
+    .voice-status {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin: 6px 0 8px;
+    }
+
+    .modal-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translate(-50%, 10px);
+      background: #2f3330;
+      color: #f5f4f0;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 60;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 860px) {
+      .sticky-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 600px) {
+      .app {
+        padding: 14px 12px 56px;
+      }
+
+      .sticky-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .search-box {
+        width: 100%;
+      }
+
+      .field-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .btn {
+        min-height: 40px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 1. Header: Common Context + Actions -->
+    <header class="topbar">
+      <div class="title-block">
+        <h1>Bảng giấy nhớ</h1>
+        <p class="context-line">20:00 tối · Đã gom ghi chú từ Điện thoại, Obsidian và Zalo</p>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-primary" id="btnOpenAdd">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          Ghi chú mới
+        </button>
+        <button type="button" class="btn" id="btnReset">Dữ liệu mẫu</button>
+      </div>
+    </header>
+
+    <!-- 2. Filter Bar: Time Groups + Search -->
+    <nav class="toolbar" aria-label="Lọc ghi chú">
+      <div class="filter-tabs" id="filterTabs">
+        <button type="button" class="filter-tab active" data-filter="all">Tất cả</button>
+        <button type="button" class="filter-tab" data-filter="today">Hôm nay</button>
+        <button type="button" class="filter-tab" data-filter="tomorrow">Ngày mai</button>
+        <button type="button" class="filter-tab" data-filter="week">Trong tuần</button>
+        <button type="button" class="filter-tab" data-filter="done">Đã xong</button>
+      </div>
+      <div class="search-box">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" id="searchInput" placeholder="Tìm ghi chú, file, nguồn..." />
+      </div>
+    </nav>
+
+    <!-- 3. Sticky Note Board -->
+    <main id="boardContainer"></main>
+  </div>
+
+  <!-- Modal: Add Note (3 Input Types: Text, Image, Voice) -->
+  <div class="modal-backdrop" id="addModal" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="addModalTitle">Thêm ghi chú nhanh</h2>
+        <button type="button" class="btn-ghost" data-close="addModal">Đóng</button>
+      </div>
+
+      <div class="input-tabs" id="inputTabs">
+        <button type="button" class="input-tab active" data-input="text">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          Chữ
+        </button>
+        <button type="button" class="input-tab" data-input="image">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          Ảnh chụp
+        </button>
+        <button type="button" class="input-tab" data-input="voice">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/></svg>
+          Thoại
+        </button>
+      </div>
+
+      <!-- Text Panel -->
+      <div class="panel active" id="panel-text">
+        <div class="field">
+          <label for="newText">Nội dung ghi nhanh (có thể viết tắt)</label>
+          <textarea id="newText" class="textarea" placeholder="Ví dụ: mai 15h gửi bc cho gv..."></textarea>
+        </div>
+      </div>
+
+      <!-- Image Panel -->
+      <div class="panel" id="panel-image">
+        <input type="file" id="newImageFile" accept="image/*" capture="environment" hidden />
+        <div class="sample-row" style="margin-top:0;margin-bottom:8px;">
+          <button type="button" class="btn" id="btnPickImage">Chọn / Chụp ảnh</button>
+          <button type="button" class="btn" id="btnUseSampleImg">Dùng ảnh slide mẫu</button>
+        </div>
+        <div class="preview-box" id="newImagePreviewBox">
+          <img id="newImagePreview" alt="Xem trước ảnh" />
+          <label for="newImageOcr" style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:4px;">Nội dung trích từ ảnh</label>
+          <textarea id="newImageOcr" class="textarea" style="min-height:60px;"></textarea>
+        </div>
+      </div>
+
+      <!-- Voice Panel -->
+      <div class="panel" id="panel-voice">
+        <div class="sample-row" style="margin-top:0;">
+          <button type="button" class="btn" id="btnVoiceRec">Bắt đầu nói</button>
+          <button type="button" class="btn" id="btnVoiceSample">Dùng đoạn thoại mẫu</button>
+        </div>
+        <div class="voice-status" id="voiceStatus">Sẵn sàng thu giọng nói tiếng Việt</div>
+        <textarea id="newVoiceText" class="textarea" style="min-height:66px;" placeholder="Nội dung chuyển từ giọng nói..."></textarea>
+      </div>
+
+      <div class="field" style="margin-top: 12px;">
+        <label for="newSource">Nguồn ghi chú</label>
+        <select id="newSource" class="select">
+          <option value="Điện thoại">Điện thoại</option>
+          <option value="Obsidian">Obsidian (Máy tính)</option>
+          <option value="Zalo">Zalo</option>
+        </select>
+      </div>
+
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close="addModal">Huỷ</button>
+        <button type="button" class="btn btn-primary" id="btnCreateNote">Dán lên bảng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Sticky Note & Reminder -->
+  <div class="modal-backdrop" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="editModalTitle">Sửa ghi chú &amp; Nhắc việc</h2>
+        <button type="button" class="btn-ghost" data-close="editModal">Đóng</button>
+      </div>
+
+      <input type="hidden" id="editId" />
+      <div class="field">
+        <label for="editText">Nội dung dễ hiểu</label>
+        <textarea id="editText" class="textarea" style="min-height: 74px;"></textarea>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="editBucket">Thời điểm</label>
+          <select id="editBucket" class="select">
+            <option value="today">Hôm nay</option>
+            <option value="tomorrow">Ngày mai</option>
+            <option value="week">Trong tuần</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="editDueLabel">Hạn hiển thị</label>
+          <input type="text" id="editDueLabel" class="input" placeholder="Ví dụ: Ngày mai, 17:00" />
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field" style="display:flex;align-items:center;gap:8px;padding-top:20px;">
+          <input type="checkbox" id="editReminderOn" class="check-done" style="margin:0;" />
+          <label for="editReminderOn" style="margin:0;cursor:pointer;">Bật nhắc nhở</label>
+        </div>
+        <div class="field">
+          <label for="editReminderTime">Giờ nhắc</label>
+          <input type="time" id="editReminderTime" class="input" value="08:00" />
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close="editModal">Huỷ</button>
+        <button type="button" class="btn btn-primary" id="btnSaveEdit">Lưu lại</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "stickynotes_case5_common_v2";
+
+      function makeSlideSvg() {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="160" viewBox="0 0 360 160">
+          <rect width="360" height="160" fill="#f3f2ed"/>
+          <rect x="10" y="10" width="340" height="140" rx="6" fill="none" stroke="#d2cfc5"/>
+          <text x="20" y="36" font-family="sans-serif" font-size="13" font-weight="bold" fill="#4c6b5d">IMG_4021.JPG — SLIDE BÀI GIẢNG</text>
+          <text x="20" y="64" font-family="sans-serif" font-size="13" fill="#3a3a36">Chương 4: Kiểm chứng giả thuyết</text>
+          <text x="20" y="88" font-family="sans-serif" font-size="13" fill="#3a3a36">- Đọc lại mục 4.2</text>
+          <text x="20" y="112" font-family="sans-serif" font-size="13" fill="#3a3a36">- Chuẩn bị câu hỏi thảo luận Thứ 6</text>
+        </svg>`;
+        return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      }
+
+      const SLIDE_IMG = makeSlideSvg();
+
+      // Vietnamese shorthand expansion (Unicode-safe word boundaries)
+      const SHORTHAND = [
+        ["sl", "slide"],
+        ["bc", "báo cáo"],
+        ["btvn", "bài tập về nhà"],
+        ["bt", "bài tập"],
+        ["gv", "giảng viên"],
+        ["trc", "trước"],
+        ["kt", "kiểm tra"],
+        ["nt", "nhắn tin"],
+        ["mk", "mật khẩu"],
+        ["t2", "Thứ 2"],
+        ["t3", "Thứ 3"],
+        ["t4", "Thứ 4"],
+        ["t5", "Thứ 5"],
+        ["t6", "Thứ 6"],
+        ["t7", "Thứ 7"],
+        ["cn", "Chủ nhật"]
+      ].map(([s, full]) => [
+        new RegExp(`(?<![\\p{L}\\p{N}_])${s}(?![\\p{L}\\p{N}_])`, "giu"),
+        full
+      ]);
+
+      function suggestExpansion(text) {
+        let out = text.trim();
+        let changed = false;
+        for (const [re, rep] of SHORTHAND) {
+          re.lastIndex = 0;
+          if (re.test(out)) {
+            re.lastIndex = 0;
+            out = out.replace(re, rep);
+            changed = true;
+          }
+        }
+        if (out) out = out.charAt(0).toUpperCase() + out.slice(1);
+        return changed ? out : "";
+      }
+
+      function inferSchedule(text) {
+        const lower = text.toLowerCase();
+        const timeMatch = lower.match(
+          /(?<![\p{L}\p{N}])([01]?\d|2[0-3])\s*(?:(?:h|giờ)(?:\s*([0-5]\d))?|:([0-5]\d))(?![\p{L}\p{N}])/u
+        );
+        const timeStr = timeMatch
+          ? `${timeMatch[1].padStart(2, "0")}:${(timeMatch[2] || timeMatch[3] || "00").padStart(2, "0")}`
+          : "";
+
+        if (lower.includes("ngày mai") || lower.includes("sáng mai") || lower.includes("chiều mai") || /(?<![\p{L}\p{N}_])mai(?![\p{L}\p{N}_])/u.test(lower)) {
+          return { bucket: "tomorrow", dueLabel: timeStr ? `Ngày mai, ${timeStr}` : "Ngày mai, 09:00", reminderTime: timeStr || "08:30" };
+        }
+        if (lower.includes("tối nay") || lower.includes("hôm nay") || /(?<![\p{L}\p{N}_])hn(?![\p{L}\p{N}_])/u.test(lower)) {
+          return { bucket: "today", dueLabel: timeStr ? `Hôm nay, ${timeStr}` : "Hôm nay, 20:30", reminderTime: timeStr || "20:00" };
+        }
+        const dayMatch = lower.match(/(?<![\p{L}\p{N}_])(thứ\s*[2-7]|t[2-7]|chủ nhật|cn)(?![\p{L}\p{N}_])/iu);
+        if (dayMatch) {
+          const map = { t2: "Thứ 2", t3: "Thứ 3", t4: "Thứ 4", t5: "Thứ 5", t6: "Thứ 6", t7: "Thứ 7", cn: "Chủ nhật" };
+          const key = dayMatch[1].toLowerCase().replace(/\s+/g, "");
+          const day = map[key] || dayMatch[1];
+          return { bucket: "week", dueLabel: timeStr ? `${day}, ${timeStr}` : `${day}, 18:00`, reminderTime: timeStr || "09:00" };
+        }
+        if (timeStr) {
+          return { bucket: "today", dueLabel: `Hôm nay, ${timeStr}`, reminderTime: timeStr };
+        }
+        return { bucket: "week", dueLabel: "Trong tuần", reminderTime: "09:00" };
+      }
+
+      // Common Content Fixture matching team's shared context (20:00 evening, Phone / Obsidian / Zalo)
+      function createFixtureNotes() {
+        return [
+          {
+            id: "f1",
+            source: "Obsidian",
+            inputType: "text",
+            text: "Báo cáo nhóm 17h mai",
+            suggestion: "",
+            bucket: "tomorrow",
+            dueLabel: "Ngày mai, 17:00",
+            reminderOn: false,
+            reminderTime: "16:30",
+            done: false
+          },
+          {
+            id: "f2",
+            source: "Điện thoại",
+            inputType: "text",
+            text: "nhắn H gửi sl t5",
+            suggestion: "Nhắn H gửi slide Thứ 5",
+            bucket: "week",
+            dueLabel: "Thứ 5, 18:00",
+            reminderOn: false,
+            reminderTime: "09:00",
+            done: false
+          },
+          {
+            id: "f3",
+            source: "Zalo",
+            inputType: "text",
+            text: "mua đồ lẩu 6h",
+            suggestion: "",
+            bucket: "today",
+            dueLabel: "Hôm nay, 18:00",
+            reminderOn: true,
+            reminderTime: "17:30",
+            done: false
+          },
+          {
+            id: "f4",
+            source: "Điện thoại",
+            inputType: "image",
+            text: "Đọc lại slide chương 4 mục 4.2 trước Thứ 6",
+            fileName: "IMG_4021.JPG",
+            image: SLIDE_IMG,
+            suggestion: "",
+            bucket: "week",
+            dueLabel: "Thứ 6, 18:00",
+            reminderOn: false,
+            reminderTime: "19:00",
+            done: false
+          },
+          {
+            id: "f5",
+            source: "Điện thoại",
+            inputType: "voice",
+            text: "Sáng mai 9h kiểm tra lại lịch học trên cổng sinh viên",
+            suggestion: "",
+            bucket: "tomorrow",
+            dueLabel: "Ngày mai, 09:00",
+            reminderOn: true,
+            reminderTime: "08:30",
+            done: false
+          }
+        ];
+      }
+
+      let notes = loadNotes();
+      let currentFilter = "all";
+      let activeInputType = "text";
+      let stagedImgData = null;
+      let stagedFileName = "";
+      let recognition = null;
+      let isRecording = false;
+
+      function loadNotes() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) return JSON.parse(saved);
+        } catch (e) {}
+        return createFixtureNotes();
+      }
+
+      function saveNotes() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+        } catch (e) {}
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2400);
+      }
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function inputTypeLabel(t) {
+        if (t === "image") return "Ảnh";
+        if (t === "voice") return "Thoại";
+        return "Chữ";
+      }
+
+      function renderBoard() {
+        const container = document.getElementById("boardContainer");
+        const q = document.getElementById("searchInput").value.trim().toLowerCase();
+
+        const filtered = notes.filter((n) => {
+          if (currentFilter === "done") {
+            if (!n.done) return false;
+          } else if (currentFilter !== "all") {
+            if (n.done || n.bucket !== currentFilter) return false;
+          }
+
+          if (q) {
+            const hay = `${n.text} ${n.suggestion || ""} ${n.source} ${n.fileName || ""}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          container.innerHTML = `<div class="empty-board">Không có giấy nhớ nào trong mục này.</div>`;
+          return;
+        }
+
+        const groups = [
+          { key: "today", title: "Hôm nay", items: filtered.filter((n) => !n.done && n.bucket === "today") },
+          { key: "tomorrow", title: "Ngày mai", items: filtered.filter((n) => !n.done && n.bucket === "tomorrow") },
+          { key: "week", title: "Trong tuần", items: filtered.filter((n) => !n.done && n.bucket === "week") },
+          { key: "done", title: "Đã hoàn thành", items: filtered.filter((n) => n.done) }
+        ].filter((g) => g.items.length > 0);
+
+        container.innerHTML = groups
+          .map(
+            (g) => `
+          <section class="board-group">
+            <h2 class="group-header">${g.title} <span class="group-count">(${g.items.length})</span></h2>
+            <div class="sticky-grid">
+              ${g.items.map(renderStickyCard).join("")}
+            </div>
+          </section>
+        `
+          )
+          .join("");
+      }
+
+      function renderStickyCard(n) {
+        const urgentClass = !n.done && (n.bucket === "today" || n.bucket === "tomorrow") ? "urgent" : "";
+        const reminderClass = n.reminderOn ? "on" : "";
+        const reminderLabel = n.reminderOn ? `Nhắc ${escapeHtml(n.reminderTime)}` : "Đặt nhắc";
+
+        const imgBlock = n.image
+          ? `<div class="sticky-thumb-wrap">
+               <img class="sticky-thumb" src="${n.image}" alt="${escapeHtml(n.fileName || "Ảnh ghi chú")}" />
+               <div class="sticky-file-name">${escapeHtml(n.fileName || "Ảnh chụp")}</div>
+             </div>`
+          : "";
+
+        const shorthandBlock =
+          n.suggestion && !n.done
+            ? `<div class="shorthand-box">
+                 Viết tắt · Gợi ý: <strong>${escapeHtml(n.suggestion)}</strong>
+                 <div class="shorthand-actions">
+                   <button type="button" class="btn-mini" data-action="apply-suggestion">Dùng gợi ý</button>
+                   <button type="button" class="btn-mini" data-action="edit">Tự sửa</button>
+                 </div>
+               </div>`
+            : "";
+
+        return `
+          <article class="sticky ${n.done ? "is-done" : ""}" data-id="${escapeHtml(n.id)}" data-source="${escapeHtml(n.source)}">
+            <div>
+              <div class="sticky-top">
+                <span class="source-tag">${escapeHtml(n.source)} · ${inputTypeLabel(n.inputType)}</span>
+                <span class="due-pill ${urgentClass}">${escapeHtml(n.dueLabel)}</span>
+              </div>
+              <div class="sticky-body">
+                <p class="sticky-text">${escapeHtml(n.text)}</p>
+                ${imgBlock}
+                ${shorthandBlock}
+              </div>
+            </div>
+            <div class="sticky-foot">
+              <button type="button" class="reminder-btn ${reminderClass}" data-action="toggle-reminder">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                ${reminderLabel}
+              </button>
+              <div class="sticky-controls">
+                <input type="checkbox" class="check-done" data-action="toggle-done" ${n.done ? "checked" : ""} aria-label="Đánh dấu xong" />
+                <button type="button" class="btn-ghost" data-action="edit">Sửa</button>
+                <button type="button" class="btn-ghost btn-danger" data-action="delete">Xoá</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
+      // Filter & Search
+      document.getElementById("filterTabs").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-filter]");
+        if (!btn) return;
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll("[data-filter]").forEach((b) => b.classList.toggle("active", b === btn));
+        renderBoard();
+      });
+
+      document.getElementById("searchInput").addEventListener("input", renderBoard);
+
+      // Reset to team fixture
+      document.getElementById("btnReset").addEventListener("click", () => {
+        notes = createFixtureNotes();
+        saveNotes();
+        renderBoard();
+        showToast("Đã khôi phục bộ ghi chú mẫu chung.");
+      });
+
+      // Sticky Note Actions (Delegated)
+      document.getElementById("boardContainer").addEventListener("click", (e) => {
+        const card = e.target.closest(".sticky[data-id]");
+        if (!card) return;
+        const id = card.dataset.id;
+        const note = notes.find((n) => n.id === id);
+        if (!note) return;
+
+        const actEl = e.target.closest("[data-action]");
+        if (!actEl) return;
+        const action = actEl.dataset.action;
+
+        if (action === "toggle-done") {
+          note.done = !note.done;
+          saveNotes();
+          renderBoard();
+        } else if (action === "toggle-reminder") {
+          note.reminderOn = !note.reminderOn;
+          saveNotes();
+          renderBoard();
+          showToast(note.reminderOn ? `Đã bật nhắc lúc ${note.reminderTime}.` : "Đã tắt nhắc nhở.");
+        } else if (action === "apply-suggestion") {
+          note.text = note.suggestion;
+          note.suggestion = "";
+          saveNotes();
+          renderBoard();
+          showToast("Đã cập nhật ghi chú dễ hiểu hơn.");
+        } else if (action === "edit") {
+          openEditModal(note);
+        } else if (action === "delete") {
+          notes = notes.filter((n) => n.id !== id);
+          saveNotes();
+          renderBoard();
+          showToast("Đã xoá giấy nhớ.");
+        }
+      });
+
+      // Modal Helpers
+      function openModal(id) {
+        document.getElementById(id).classList.add("open");
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.remove("open");
+      }
+
+      document.querySelectorAll("[data-close]").forEach((btn) => {
+        btn.addEventListener("click", () => closeModal(btn.dataset.close));
+      });
+
+      document.querySelectorAll(".modal-backdrop").forEach((bd) => {
+        bd.addEventListener("click", (e) => {
+          if (e.target === bd) bd.classList.remove("open");
+        });
+      });
+
+      // Add Note Modal + 3 Input Types
+      document.getElementById("btnOpenAdd").addEventListener("click", () => openModal("addModal"));
+
+      document.getElementById("inputTabs").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-input]");
+        if (!btn) return;
+        activeInputType = btn.dataset.input;
+        document.querySelectorAll("[data-input]").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "panel-" + activeInputType));
+      });
+
+      // Image input
+      const imgFileInput = document.getElementById("newImageFile");
+      const imgPreviewBox = document.getElementById("newImagePreviewBox");
+      const imgPreview = document.getElementById("newImagePreview");
+      const imgOcr = document.getElementById("newImageOcr");
+
+      document.getElementById("btnPickImage").addEventListener("click", () => imgFileInput.click());
+
+      imgFileInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          stagedImgData = reader.result;
+          stagedFileName = file.name;
+          imgPreview.src = stagedImgData;
+          imgOcr.value = `Xem lại nội dung từ ảnh ${file.name} vào ngày mai`;
+          imgPreviewBox.classList.add("visible");
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById("btnUseSampleImg").addEventListener("click", () => {
+        stagedImgData = SLIDE_IMG;
+        stagedFileName = "IMG_4021.JPG";
+        imgPreview.src = SLIDE_IMG;
+        imgOcr.value = "Đọc lại sl chương 4 mục 4.2 trc t6";
+        imgPreviewBox.classList.add("visible");
+      });
+
+      // Voice input
+      const btnVoiceRec = document.getElementById("btnVoiceRec");
+      const voiceStatus = document.getElementById("voiceStatus");
+      const newVoiceText = document.getElementById("newVoiceText");
+
+      btnVoiceRec.addEventListener("click", () => {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          voiceStatus.textContent = "Trình duyệt chưa hỗ trợ thu âm trực tiếp — hãy dùng nút Đoạn thoại mẫu.";
+          return;
+        }
+        if (isRecording && recognition) {
+          recognition.stop();
+          return;
+        }
+        recognition = new SR();
+        recognition.lang = "vi-VN";
+        recognition.interimResults = true;
+        recognition.onstart = () => {
+          isRecording = true;
+          btnVoiceRec.textContent = "Dừng nói";
+          voiceStatus.textContent = "Đang nghe tiếng Việt...";
+        };
+        recognition.onresult = (ev) => {
+          let txt = "";
+          for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
+          newVoiceText.value = txt;
+        };
+        recognition.onerror = () => {
+          voiceStatus.textContent = "Không truy cập được micro — bạn có thể dùng Đoạn thoại mẫu.";
+        };
+        recognition.onend = () => {
+          isRecording = false;
+          btnVoiceRec.textContent = "Bắt đầu nói";
+        };
+        recognition.start();
+      });
+
+      document.getElementById("btnVoiceSample").addEventListener("click", () => {
+        newVoiceText.value = "Chiều mai 15 giờ gửi lại slide thuyết trình cho nhóm";
+        voiceStatus.textContent = "Đã nạp đoạn thoại mẫu";
+      });
+
+      document.getElementById("btnCreateNote").addEventListener("click", () => {
+        const source = document.getElementById("newSource").value;
+        let text = "";
+        let image = null;
+        let fileName = "";
+
+        if (activeInputType === "text") {
+          text = document.getElementById("newText").value.trim();
+        } else if (activeInputType === "image") {
+          text = imgOcr.value.trim();
+          image = stagedImgData;
+          fileName = stagedFileName;
+        } else {
+          text = newVoiceText.value.trim();
+        }
+
+        if (!text) {
+          showToast("Hãy nhập nội dung, chọn ảnh hoặc ghi âm trước.");
+          return;
+        }
+
+        const schedule = inferSchedule(text);
+        notes.unshift({
+          id: "n_" + Date.now(),
+          source,
+          inputType: activeInputType,
+          text,
+          fileName,
+          image,
+          suggestion: suggestExpansion(text),
+          bucket: schedule.bucket,
+          dueLabel: schedule.dueLabel,
+          reminderOn: false,
+          reminderTime: schedule.reminderTime,
+          done: false
+        });
+
+        // Clear fields
+        document.getElementById("newText").value = "";
+        imgOcr.value = "";
+        stagedImgData = null;
+        stagedFileName = "";
+        imgPreviewBox.classList.remove("visible");
+        imgFileInput.value = "";
+        newVoiceText.value = "";
+
+        saveNotes();
+        closeModal("addModal");
+        renderBoard();
+        showToast("Đã dán giấy nhớ mới lên bảng.");
+      });
+
+      // Edit Note Modal
+      function openEditModal(note) {
+        document.getElementById("editId").value = note.id;
+        document.getElementById("editText").value = note.suggestion || note.text;
+        document.getElementById("editBucket").value = note.bucket;
+        document.getElementById("editDueLabel").value = note.dueLabel;
+        document.getElementById("editReminderOn").checked = note.reminderOn;
+        document.getElementById("editReminderTime").value = note.reminderTime || "08:00";
+        openModal("editModal");
+      }
+
+      document.getElementById("btnSaveEdit").addEventListener("click", () => {
+        const id = document.getElementById("editId").value;
+        const note = notes.find((n) => n.id === id);
+        if (!note) return;
+
+        const text = document.getElementById("editText").value.trim();
+        if (!text) {
+          showToast("Nội dung ghi chú không được để trống.");
+          return;
+        }
+
+        note.text = text;
+        note.suggestion = "";
+        note.bucket = document.getElementById("editBucket").value;
+        note.dueLabel = document.getElementById("editDueLabel").value.trim() || "Trong tuần";
+        note.reminderOn = document.getElementById("editReminderOn").checked;
+        note.reminderTime = document.getElementById("editReminderTime").value || "08:00";
+
+        saveNotes();
+        closeModal("editModal");
+        renderBoard();
+        showToast("Đã lưu thay đổi.");
+      });
+
+      renderBoard();
+    })();
+  </script>
+</body>
+</html>
